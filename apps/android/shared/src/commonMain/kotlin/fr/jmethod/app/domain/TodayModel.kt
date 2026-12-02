@@ -119,7 +119,7 @@ data class TodayModel(
                             courseLine = if (revision.programmeId == null) "${course.chapter} · ${course.displayReference}" else RevisionProgrammes.references(revision, courses),
                             title = course.title,
                             done = done,
-                            doneLabel = if (done) "Fait · ${revision.score?.toString() ?: "undefined"}/100" else null,
+                            doneLabel = if (done) if (revision.ungraded) "Fait" else "Fait · ${revision.score?.toString() ?: "undefined"}/100" else null,
                             canValidate = !done,
                             hasDocuments = RevisionSession.hasDocuments(course),
                         )
@@ -201,7 +201,8 @@ object ScoreSubmission {
         revisions: List<Revision>,
         settings: AppSettings,
         revisionId: String,
-        score: Int,
+        /** Ignoré à J0, validé sans note. */
+        score: Int?,
         now: Instant,
         zone: ZoneId,
         programmes: List<fr.jmethod.app.model.RevisionProgramme> = emptyList(),
@@ -211,7 +212,8 @@ object ScoreSubmission {
         if (target == null || target.status == RevisionStatus.COMPLETED) {
             return Outcome(today, null, ignored = true, revisions = revisions, celebrate = false, toast = null)
         }
-        require(score in 0..100) { "Le score doit être compris entre 0 et 100." }
+        val grade = if (ExpectedLevel.of(target) == null) null else requireNotNull(score) { "Choisis une note pour valider cette séance." }
+        require(grade == null || grade in 0..100) { "Le score doit être compris entre 0 et 100." }
         val programme = EveningProgramme.of(revisions, courses, today)
         fun sameProgramme(r: Revision) = if (target.programmeId != null) r.programmeId == target.programmeId else r.courseId == target.courseId && r.programmeId == null
         val currentProgramme = programmes.firstOrNull { it.id == target.programmeId }
@@ -220,11 +222,11 @@ object ScoreSubmission {
         val fixed = currentProgramme != null && (!currentProgramme.adaptiveEnabled || currentProgramme.needsReview)
         val programmeSettings = if (currentProgramme == null) settings else settings.copy(intervals = currentProgramme.rhythmSnapshot.steps.map { it.offsetDays })
         val result = if (fixed) {
-            val updated = courseRevisions.map { if (it.id == revisionId) it.copy(status = RevisionStatus.COMPLETED, completedDate = today, score = score) else it }
-            AdaptiveAlgorithm.Result(updated, AdaptiveAlgorithm.Explanation(score, 1.0, "Séance validée. Les dates des prochaines séances sont conservées.",
+            val updated = courseRevisions.map { if (it.id == revisionId) it.copy(status = RevisionStatus.COMPLETED, completedDate = today, score = grade) else it }
+            AdaptiveAlgorithm.Result(updated, AdaptiveAlgorithm.Explanation(grade, 1.0, "Séance validée. Les dates des prochaines séances sont conservées.",
                 AdaptiveAlgorithm.ActionType.EXACT, updated.firstOrNull { it.status != RevisionStatus.COMPLETED }?.scheduledDate))
         } else AdaptiveAlgorithm.applyAdaptiveReview(
-            courseRevisions, revisionId, score, programmeSettings, today, programme.preparationDate, now, zone,
+            courseRevisions, revisionId, grade, programmeSettings, today, programme.preparationDate, now, zone,
         )
         val updated = revisions.filterNot(::sameProgramme) + result.updatedRevisions
         val remaining = EveningProgramme.of(updated, courses, today)
@@ -236,7 +238,7 @@ object ScoreSubmission {
             revisions = updated,
             celebrate = programme.due.isNotEmpty() && remaining.due.isEmpty(),
             toast = Toast(
-                title = if (emergency) "Rattrapage programmé" else "Révision validée ($score/100)",
+                title = if (emergency) "Rattrapage programmé" else if (grade == null) "Première séance validée" else "Révision validée ($grade/100)",
                 message = result.explanation.message,
                 type = if (emergency) ToastType.WARNING else ToastType.SUCCESS,
             ),
@@ -256,26 +258,27 @@ data class ScorePreview(
     enum class Band(val wire: String) { ROSE("rose"), AMBER("amber"), SKY("sky"), EMERALD("emerald"), INDIGO("indigo") }
 
     companion object {
-        fun of(score: Int, sensitivity: Double, emergencyThreshold: Int): ScorePreview {
-            val factor = 1 + ((score - 50) / 50.0) * sensitivity
+        /** Couleurs et effets selon l’écart au niveau attendu ; à 50, seuils d’origine du web (30, 50, 75, 85). */
+        fun of(score: Int, sensitivity: Double, emergencyThreshold: Int, expected: Int = ExpectedLevel.NEUTRAL): ScorePreview {
+            val factor = 1 + ((score - expected) / 50.0) * sensitivity
             val band = when {
-                score < 30 -> Band.ROSE
-                score < 50 -> Band.AMBER
-                score == 50 -> Band.SKY
-                score < 85 -> Band.EMERALD
+                score < expected - 20 -> Band.ROSE
+                score < expected -> Band.AMBER
+                score == expected -> Band.SKY
+                10 * score < 3 * expected + 700 -> Band.EMERALD
                 else -> Band.INDIGO
             }
-            val confetti = score >= 75
+            val confetti = 2 * score >= expected + 100
             return when {
-                score < emergencyThreshold -> ScorePreview(
+                ExpectedLevel.needsCatchUp(score, expected, emergencyThreshold) -> ScorePreview(
                     Tone.EMERGENCY, "Rattrapage nécessaire",
                     "Oubli important : une session de rattrapage immédiate sera programmée pour demain (J+1).", band, confetti,
                 )
-                score < 50 -> ScorePreview(
+                score < expected -> ScorePreview(
                     Tone.SHORTENED, "Révision rapprochée",
                     "Difficultés constatées : les prochaines révisions seront rapprochées de -${jsRound((1 - factor) * 100)}%.", band, confetti,
                 )
-                score > 50 -> ScorePreview(
+                score > expected -> ScorePreview(
                     Tone.EXPANDED, "Révision espacée",
                     "Très bonne maîtrise : les prochaines révisions seront espacées de +${jsRound((factor - 1) * 100)}%.", band, confetti,
                 )

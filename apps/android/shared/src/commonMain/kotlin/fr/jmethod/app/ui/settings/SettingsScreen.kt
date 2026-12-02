@@ -327,11 +327,11 @@ private fun Algorithm(draft: SettingsDraft, viewModel: SettingsViewModel) {
                 ),
                 modifier = Modifier.semantics {
                     contentDescription = "Seuil de rattrapage"
-                    stateDescription = "moins de ${draft.emergencyThreshold} sur 100"
+                    stateDescription = "plus de ${fr.jmethod.app.domain.ExpectedLevel.catchUpGap(draft.emergencyThreshold)} points sous le niveau attendu"
                 },
             )
             Text(
-                "Toute note inférieure à ce seuil programme une séance de rattrapage le lendemain (J+1).",
+                "Le niveau attendu monte avec les J, de 50 à J1 jusqu’à 90 à partir de J30. Une note trop en dessous programme une séance de rattrapage le lendemain (J+1).",
                 style = MaterialTheme.typography.bodySmall, color = JColors.Slate600,
             )
         }

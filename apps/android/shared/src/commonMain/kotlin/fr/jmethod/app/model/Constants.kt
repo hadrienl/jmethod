@@ -52,12 +52,11 @@ val SCORE_PRESETS: List<ScorePreset> = listOf(
     ScorePreset(0, "0", "Pas encore"),
     ScorePreset(25, "25", "Difficile"),
     ScorePreset(50, "50", "Ça revient"),
-    ScorePreset(75, "75", "Maîtrisé"),
+    ScorePreset(75, "75", "Bien"),
     ScorePreset(100, "100", "Parfait"),
 )
 
-/** Curseur de score : 0 à 100 par pas de 5, valeur initiale 50. */
+/** Curseur de score : 0 à 100 par pas de 1, vide au départ. */
 const val SCORE_MIN = 0
 const val SCORE_MAX = 100
-const val SCORE_STEP = 5
-const val SCORE_INITIAL = 50
+const val SCORE_STEP = 1

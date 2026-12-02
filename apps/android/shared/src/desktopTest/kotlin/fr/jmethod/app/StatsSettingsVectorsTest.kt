@@ -204,7 +204,11 @@ class StatsSettingsVectorsTest {
                     assertEquals(label, e.str("label"), SettingsLogic.sensitivityLabel(value))
                     assertEquals(label, e.str("valueText"), SettingsLogic.jsNumber(SettingsLogic.snapSensitivity(value)))
                 }
-                "thresholdLabel" -> assertEquals(label, e.str("label"), SettingsLogic.thresholdLabel(input.getValue("emergencyThreshold").jsonPrimitive.int))
+                "thresholdLabel" -> {
+                    // D15 : le seuil du web (« < 30/100 ») s’affiche comme un écart au niveau attendu.
+                    val threshold = input.getValue("emergencyThreshold").jsonPrimitive.int
+                    assertEquals(label, "Rattrapage à plus de ${50 - threshold} points sous le niveau attendu", SettingsLogic.thresholdLabel(threshold))
+                }
                 "subjectColor" -> assertEquals(
                     label, subjects(e.getValue("subjects")),
                     SettingsLogic.subjectColor(subjects(input.getValue("subjects")), input.str("subjectId")!!, input.str("color")!!),

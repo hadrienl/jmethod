@@ -44,12 +44,21 @@ data class StatsModel(
         private fun scored(revisions: List<Revision>) =
             revisions.filter { it.status == RevisionStatus.COMPLETED && it.score != null }.map { it.score!! }
 
+        /**
+         * Écart moyen arrondi au niveau attendu (D15), même règle d’arrondi que la moyenne.
+         * Une ancienne note de J0 garde le point neutre de l’époque.
+         */
+        private fun averageGap(revisions: List<Revision>): Int? = average(
+            revisions.filter { it.status == RevisionStatus.COMPLETED && it.score != null }.map { it.score!! - (ExpectedLevel.of(it) ?: ExpectedLevel.NEUTRAL) },
+        )
+
         private fun average(scores: List<Int>): Int? = if (scores.isEmpty()) null else jsRound(scores.sum().toDouble() / scores.size)
 
         fun build(courses: List<Course>, revisions: List<Revision>, subjects: List<Subject>, today: LocalDate, streakState: fr.jmethod.app.model.StreakState? = null): StatsModel {
             val courseMap = courses.associateBy { it.id }
             val completed = revisions.count { it.status == RevisionStatus.COMPLETED }
             val overall = average(scored(revisions))
+            val overallGap = averageGap(revisions)
             val rows = subjects.mapNotNull { subject ->
                 val subjectCourses = courses.count { it.subjectId == subject.id }
                 if (subjectCourses == 0) return@mapNotNull null
@@ -64,7 +73,7 @@ data class StatsModel(
                     rate = if (subjectRevisions.isNotEmpty()) jsRound(done.toDouble() / subjectRevisions.size * 100) else 0,
                     avgScore = avg,
                     line = "($subjectCourses cours • $done/${subjectRevisions.size} J)",
-                    averageTone = avg?.let { if (it >= 50) Tone.GOOD else Tone.WEAK },
+                    averageTone = averageGap(subjectRevisions)?.let { if (it >= 0) Tone.GOOD else Tone.WEAK },
                 )
             }
             val flame = RevisionStreak.summary(streakState, today.toString())
@@ -75,8 +84,8 @@ data class StatsModel(
                 overallAvgScore = overall,
                 overallAvgLabel = overall?.toString() ?: "—",
                 balanceLabel = when {
-                    overall == null -> "Pas encore de note"
-                    overall >= 50 -> "Au-dessus de l’équilibre"
+                    overallGap == null -> "Pas encore de note"
+                    overallGap >= 0 -> "Au-dessus de l’équilibre"
                     else -> "Sous l’équilibre"
                 },
                 streakDays = streak,
@@ -84,7 +93,7 @@ data class StatsModel(
                 streakLine = "${flame.title} · Record : ${RevisionStreak.days(flame.record)}",
                 coursesCount = courses.size,
                 subjectsLine = "Sur ${rows.size} ${plural(rows.size, "matière")}",
-                weakSubjects = rows.filter { it.avgScore != null && it.avgScore < 50 },
+                weakSubjects = rows.filter { it.averageTone == Tone.WEAK },
                 subjects = rows,
             )
         }

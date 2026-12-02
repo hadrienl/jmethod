@@ -19,7 +19,6 @@ import fr.jmethod.app.model.PHASE_CONFIG
 import fr.jmethod.app.model.Phase
 import fr.jmethod.app.model.PronoteEvent
 import fr.jmethod.app.model.Revision
-import fr.jmethod.app.model.SCORE_INITIAL
 import fr.jmethod.app.model.SCORE_MAX
 import fr.jmethod.app.model.SCORE_MIN
 import fr.jmethod.app.model.SCORE_PRESETS
@@ -108,8 +107,8 @@ class DomainVectorsTest {
         assertEquals(presets.map { Triple(it.getValue("val").jsonPrimitive.int, it.str("label"), it.str("sub")) },
             SCORE_PRESETS.map { Triple(it.value, it.label, it.sub) })
         val slider = constants.getValue("SCORE_SLIDER").jsonObject
-        assertEquals(listOf(SCORE_MIN, SCORE_MAX, SCORE_STEP, SCORE_INITIAL),
-            listOf("min", "max", "step", "initial").map { slider.getValue(it).jsonPrimitive.int })
+        assertEquals(listOf(SCORE_MIN, SCORE_MAX, SCORE_STEP),
+            listOf("min", "max", "step").map { slider.getValue(it).jsonPrimitive.int })
     }
 
     @Test

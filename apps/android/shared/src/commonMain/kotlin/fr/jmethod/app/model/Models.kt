@@ -117,6 +117,8 @@ data class Revision(
         Phase.CONSOLIDATION -> "Consolidation"
         Phase.RECUPERATION -> "Récupération"
     }
+    /** Terminée sans note parce que J0 n’en demande pas. */
+    val ungraded: Boolean get() = score == null && fr.jmethod.app.domain.ExpectedLevel.of(this) == null
     fun appliesTo(id: String): Boolean = id in (courseIds ?: listOf(courseId))
 }
 

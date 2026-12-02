@@ -162,7 +162,7 @@ data class CourseDetailModel(
                         plannedLine = "Prévu : ${FrenchDates.format(revision.scheduledDate, FrenchDates::paddedDayMonthShortYear)}",
                         doneLine = revision.completedDate?.let { "• Fait le ${FrenchDates.format(it, FrenchDates::numericShort)}" },
                         // Écart D12 : un score absent s’affiche « —/100 » comme dans le Planning.
-                        right = if (state == State.COMPLETED) "${revision.score?.toString() ?: "—"}/100" else "Valider",
+                        right = if (state != State.COMPLETED) "Valider" else if (revision.ungraded) "Faite" else "${revision.score?.toString() ?: "—"}/100",
                         canValidate = state != State.COMPLETED,
                     )
                 },

@@ -160,7 +160,7 @@ data class PlanningModel(
                             title = course.title,
                             chapter = course.chapter,
                             done = done,
-                            footer = if (done) "Terminée · ${revision.score?.toString() ?: "—"}/100" else "Voir la séance →",
+                            footer = if (done) (if (revision.ungraded) "Terminée" else "Terminée · ${revision.score?.toString() ?: "—"}/100") else "Voir la séance →",
                             accessibilityLabel = "${subject.name}, ${revision.stepLabel}, ${revision.phaseLabel}, " +
                                 "${RevisionProgrammes.references(revision, courses)} ${course.title}${if (done) ", terminée" else ""}",
                         )
@@ -236,7 +236,7 @@ data class RevisionDetailModel(
                 historyEmpty = if (history.isEmpty()) "Aucune session terminée avant celle-ci." else null,
                 completedLine = if (completed) {
                     val date = revision.completedDate?.let { " le ${FrenchDates.format(it, FrenchDates::numeric)}" }.orEmpty()
-                    "Séance terminée$date · ${revision.score?.toString() ?: "—"}/100"
+                    if (revision.ungraded) "Séance terminée$date" else "Séance terminée$date · ${revision.score?.toString() ?: "—"}/100"
                 } else {
                     null
                 },
