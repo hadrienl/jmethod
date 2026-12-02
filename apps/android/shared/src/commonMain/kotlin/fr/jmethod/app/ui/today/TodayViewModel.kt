@@ -54,7 +54,7 @@ data class SessionSheetState(
 
 sealed interface TodayEvent {
     data class Toast(val title: String, val message: String, val warning: Boolean) : TodayEvent
-    /** Petite pluie de confettis (autoévaluation à 75 ou plus). */
+    /** Petite pluie de confettis (autoévaluation nettement au-dessus du niveau attendu). */
     data object Confetti : TodayEvent
     /** Feu d’artifice : la dernière séance due de la soirée vient d’être faite. */
     data object Fireworks : TodayEvent

@@ -30,9 +30,9 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.ui.BiasAlignment
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import fr.jmethod.app.ui.components.AdaptiveSheet
 import fr.jmethod.app.ui.components.ScrollbarBox
@@ -123,6 +123,8 @@ private fun ScoreSlider(score: Int?, expected: Int, onChange: (Int) -> Unit, des
     Slider(
         value = (score ?: SCORE_MIN).toFloat(),
         onValueChange = { onChange(((it / SCORE_STEP).roundToInt() * SCORE_STEP).coerceIn(SCORE_MIN, SCORE_MAX)) },
+        // Toucher l’extrémité gauche ne change pas la valeur (0) : c’est pourtant un choix.
+        onValueChangeFinished = { if (score == null) onChange(SCORE_MIN) },
         valueRange = SCORE_MIN.toFloat()..SCORE_MAX.toFloat(),
         colors = SliderDefaults.colors(
             thumbColor = if (score == null) JColors.Slate500 else JColors.Violet700, activeTrackColor = JColors.Violet700, inactiveTrackColor = JColors.Violet100,
@@ -138,9 +140,15 @@ private fun ScoreSlider(score: Int?, expected: Int, onChange: (Int) -> Unit, des
             drawLine(JColors.Slate700, Offset(x, size.height * 0.2f), Offset(x, size.height * 0.8f), strokeWidth = 2.dp.toPx())
         },
     )
-    Box(Modifier.fillMaxWidth().clearAndSetSemantics {}, contentAlignment = BiasAlignment(2f * expected / SCORE_MAX - 1f, 0f)) {
-        Text("Attendu : $expected", style = MaterialTheme.typography.labelMedium.tabular(), color = JColors.Slate700)
-    }
+    Text(
+        "Attendu : $expected", style = MaterialTheme.typography.labelMedium.tabular(), color = JColors.Slate700,
+        // Centré sous le trait, sans déborder.
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}.layout { measurable, constraints ->
+            val label = measurable.measure(constraints.copy(minWidth = 0))
+            val x = constraints.maxWidth * expected / SCORE_MAX - label.width / 2
+            layout(constraints.maxWidth, label.height) { label.placeRelative(x.coerceIn(0, maxOf(0, constraints.maxWidth - label.width)), 0) }
+        },
+    )
     Spacer(Modifier.height(JSpacing.s))
 }
 
@@ -195,7 +203,7 @@ private fun ScorePage(
             course.chapter, "Fermer la fiche", onClose,
         )
         Spacer(Modifier.height(JSpacing.xl))
-        Text(if (expected == null) "Tu découvres ce cours" else "De quoi te souviens-tu sans regarder ton cours ?", style = MaterialTheme.typography.titleMedium)
+        Text(if (expected == null) "Pas de note à J0" else "De quoi te souviens-tu sans regarder ton cours ?", style = MaterialTheme.typography.titleMedium)
         Text(ExpectedLevel.hint(revision, settings.adaptiveEnabled), style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
         if (expected != null) {
             Spacer(Modifier.height(16.dp))

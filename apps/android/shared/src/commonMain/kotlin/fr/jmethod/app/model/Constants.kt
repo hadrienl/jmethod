@@ -49,11 +49,11 @@ val Phase.info: PhaseInfo get() = PHASE_CONFIG.getValue(this)
 data class ScorePreset(val value: Int, val label: String, val sub: String)
 
 val SCORE_PRESETS: List<ScorePreset> = listOf(
-    ScorePreset(0, "0", "Pas encore"),
-    ScorePreset(25, "25", "Difficile"),
-    ScorePreset(50, "50", "Ça revient"),
-    ScorePreset(75, "75", "Bien"),
-    ScorePreset(100, "100", "Parfait"),
+    ScorePreset(0, "0", "Rien"),
+    ScorePreset(25, "25", "Un peu"),
+    ScorePreset(50, "50", "La moitié"),
+    ScorePreset(75, "75", "Presque tout"),
+    ScorePreset(100, "100", "Tout"),
 )
 
 /** Curseur de score : 0 à 100 par pas de 1, vide au départ. */

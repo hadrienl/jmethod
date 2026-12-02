@@ -69,7 +69,7 @@ class ExpectedLevelTest {
         val doc = programme()
         val outcome = submit(doc, doc.session(0).id, null)
         assertEquals(doc.revisions.drop(1).map { it.scheduledDate }, outcome.revisions.filter { it.status != RevisionStatus.COMPLETED }.map { it.scheduledDate })
-        assertEquals("Première séance validée", outcome.toast!!.title)
+        assertEquals("Séance J0 validée", outcome.toast!!.title)
         assertFalse(outcome.toast!!.message.contains("null"))
         val validated = outcome.revisions.first { it.status == RevisionStatus.COMPLETED }
         assertTrue(validated.ungraded)
@@ -81,7 +81,7 @@ class ExpectedLevelTest {
         val doc = programme()
         val outcome = submit(doc, doc.session(0).id, null, "2026-11-30")
         assertEquals("2026-11-24", outcome.revisions.first { it.stepLabel == "J1" }.scheduledDate)
-        assertEquals("Première séance validée. La prochaine révision est déjà au programme.", outcome.toast!!.message)
+        assertEquals("Séance J0 validée. La prochaine révision est déjà au programme.", outcome.toast!!.message)
     }
 
     @Test fun gradeIsRequiredAfterFirstSession() {
@@ -117,6 +117,6 @@ class ExpectedLevelTest {
         }
         assertTrue(stats(3).weakSubjects.isEmpty())
         assertEquals(listOf("maths"), stats(30).weakSubjects.map { it.subject.id })
-        assertEquals("Sous l’équilibre", stats(100).balanceLabel)
+        assertEquals("Sous le niveau attendu", stats(100).balanceLabel)
     }
 }

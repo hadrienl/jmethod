@@ -227,7 +227,7 @@ final class AppModelTests: XCTestCase {
         let done = try XCTUnwrap(model.document.revisions.first { $0.id == target.id })
         XCTAssertEqual(done.completedDate, "2026-11-17", "historique à la date réelle")
         XCTAssertNil(done.score, "J0 se valide sans note")
-        XCTAssertEqual(model.toast?.title, "Première séance validée")
+        XCTAssertEqual(model.toast?.title, "Séance J0 validée")
         XCTAssertNil(model.validate(revisionId: target.id, score: 80), "une séance terminée n'est pas revalidée")
         let saved = try await waitForSaved(url) { $0.revisions.first { $0.id == target.id }?.status == .completed }
         XCTAssertEqual(saved?.revisions.first { $0.id == target.id }?.status, .completed)

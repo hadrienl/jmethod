@@ -14,6 +14,7 @@ struct ScorePreview: Equatable, Sendable {
     /// Couleurs et effets selon l’écart au niveau attendu ; à 50, seuils d’origine du web (30, 50, 75, 85).
     init(score: Int, sensitivity: Double, emergencyThreshold: Double, expected: Int = ExpectedLevel.neutral) {
         let factor = 1 + (Double(score) - Double(expected)) / 50 * sensitivity
+        let smallChange = jsRound(abs(factor - 1) * 100) == 0
         if ExpectedLevel.needsCatchUp(score: score, expected: expected, threshold: emergencyThreshold) {
             tone = .emergency
             title = "Rattrapage nécessaire"
@@ -21,11 +22,13 @@ struct ScorePreview: Equatable, Sendable {
         } else if score < expected {
             tone = .shortened
             title = "Révision rapprochée"
-            description = "Difficultés constatées : les prochaines révisions seront rapprochées de -\(jsRound((1 - factor) * 100))%."
+            description = smallChange ? "Un peu sous le niveau attendu : les prochaines révisions pourront être légèrement rapprochées selon l’arrondi en jours."
+                : "Difficultés constatées : les prochaines révisions seront rapprochées de -\(jsRound((1 - factor) * 100))%."
         } else if score > expected {
             tone = .expanded
             title = "Révision espacée"
-            description = "Très bonne maîtrise : les prochaines révisions seront espacées de +\(jsRound((factor - 1) * 100))%."
+            description = smallChange ? "Un peu au-dessus du niveau attendu : les prochaines révisions pourront être légèrement espacées selon l’arrondi en jours."
+                : "Très bonne maîtrise : les prochaines révisions seront espacées de +\(jsRound((factor - 1) * 100))%."
         } else {
             tone = .exact
             title = "On garde le même rythme"
@@ -100,7 +103,7 @@ enum ScoreSubmission {
             ignored: false,
             revisions: updated,
             celebrate: !before.due.isEmpty && after.due.isEmpty,
-            toast: Toast(title: emergency ? "Rattrapage programmé" : grade.map { "Révision validée (\($0)/100)" } ?? "Première séance validée", message: result.explanation.message, kind: emergency ? .warning : .success),
+            toast: Toast(title: emergency ? "Rattrapage programmé" : grade.map { "Révision validée (\($0)/100)" } ?? "Séance J0 validée", message: result.explanation.message, kind: emergency ? .warning : .success),
             explanation: result.explanation
         )
     }

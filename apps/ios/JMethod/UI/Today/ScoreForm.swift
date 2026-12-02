@@ -58,7 +58,7 @@ struct ScoreForm: View {
 
                 VStack(spacing: Spacing.m) {
                     VStack(spacing: Spacing.xxs) {
-                        Text(expected == nil ? "Tu découvres ce cours" : "De quoi te souviens-tu sans regarder ton cours ?").font(.headline).foregroundStyle(Theme.text)
+                        Text(expected == nil ? "Pas de note à J0" : "De quoi te souviens-tu sans regarder ton cours ?").font(.headline).foregroundStyle(Theme.text)
                         Text(ExpectedLevel.hint(revision, adaptive: adaptive))
                             .font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
@@ -76,12 +76,14 @@ struct ScoreForm: View {
                         VStack(spacing: 0) {
                             Slider(value: Binding(get: { Double(score ?? 0) }, set: { score = Int($0.rounded()) }), in: 0...100)
                                 .tint(score == nil ? Theme.textMuted : Theme.violet)
+                                // Élément propre : une seule action de réglage, sans celle du curseur natif.
+                                .accessibilityElement(children: .ignore)
                                 .accessibilityLabel("Ton niveau de mémorisation sur 100")
                                 .accessibilityValue("\(score.map { "\($0) sur 100" } ?? "Aucune note choisie"), niveau attendu \(expected) sur 100")
                                 .accessibilityAdjustableAction { direction in
                                     switch direction {
-                                    case .increment: score = min(100, (score ?? 0) + 5)
-                                    case .decrement: score = max(0, (score ?? 0) - 5)
+                                    case .increment: score = min(100, (score ?? 0) + 1)
+                                    case .decrement: score = max(0, (score ?? 0) - 1)
                                     @unknown default: break
                                     }
                                 }

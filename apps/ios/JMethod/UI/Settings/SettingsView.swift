@@ -189,7 +189,7 @@ struct SettingsView: View {
                     .tint(Theme.danger)
                     .accessibilityLabel("Seuil de rattrapage")
                     .accessibilityValue("Plus de \(SettingsLogic.jsNumber(ExpectedLevel.catchUpGap(value.threshold))) points sous le niveau attendu")
-                Text("Le niveau attendu monte avec les J, de 50 à J1 jusqu’à 90 à partir de J30. Une note trop en dessous programme une séance de rattrapage le lendemain (J+1).")
+                Text("Le niveau attendu suit la courbe de l’oubli : de 50 à J1 jusqu’à 90 à partir de J30. Une note trop en dessous programme une séance de rattrapage le lendemain (J+1).")
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
             .panel()

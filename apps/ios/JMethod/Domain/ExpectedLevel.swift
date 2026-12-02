@@ -31,7 +31,7 @@ enum ExpectedLevel {
 
     /// Ligne sous la question de l’autoévaluation.
     static func hint(_ revision: Revision, adaptive: Bool) -> String {
-        guard let expected = of(revision) else { return "C’est ta première séance sur ce cours : pas de note. Valide quand tu l’as appris." }
+        guard let expected = of(revision) else { return "À J0, tu apprends ton cours : il n’y a encore rien à te rappeler. Valide quand tu l’as appris." }
         let level: String
         if revision.isEmergencySession == true {
             level = "Pour ce rattrapage, on attend environ \(expected)/100."

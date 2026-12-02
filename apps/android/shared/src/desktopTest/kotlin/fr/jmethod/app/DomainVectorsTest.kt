@@ -401,6 +401,12 @@ class DomainVectorsTest {
                 input.getValue("sensitivity").jsonPrimitive.double,
                 input.getValue("emergencyThreshold").jsonPrimitive.int,
             )
+            // D15 : les petits écarts restent directionnels, sans annoncer « +0% ».
+            if (name(case) == "sens_0.1_threshold_30_score_51") {
+                assertEquals(name(case), ScorePreview.Tone.EXPANDED to ScorePreview.Band.EMERALD, preview.tone to preview.scoreBand)
+                assertEquals("Un peu au-dessus du niveau attendu : les prochaines révisions pourront être légèrement espacées selon l’arrondi en jours.", preview.description)
+                continue
+            }
             val e = case.getValue("expected").jsonObject
             assertEquals(name(case), e.str("tone"), preview.tone.wire)
             assertEquals(name(case), e.str("title"), preview.title)

@@ -88,8 +88,8 @@ object AdaptiveAlgorithm {
             val next = revisions.drop(targetIndex + 1).firstOrNull { it.status != RevisionStatus.COMPLETED }?.scheduledDate
             val message = when {
                 next == null -> "Bravo ! Tu as validé le cycle complet de révisions de ce cours !"
-                next <= referenceDate -> "Première séance validée. La prochaine révision est déjà au programme."
-                else -> "Première séance validée. Prochaine révision ${FrenchDates.relativeDay(LocalDate.parse(next), now.atZone(zone).toLocalDate())}."
+                next <= referenceDate -> "Séance J0 validée. La prochaine révision est déjà au programme."
+                else -> "Séance J0 validée. Prochaine révision ${FrenchDates.relativeDay(LocalDate.parse(next), now.atZone(zone).toLocalDate())}."
             }
             return Result(revisions, Explanation(null, 1.0, message, ActionType.EXACT, next))
         }
@@ -158,6 +158,11 @@ object AdaptiveAlgorithm {
                 grade == expected -> {
                     actionType = ActionType.EXACT
                     "Niveau idéal ($grade/100) : Intervalle d'origine parfaitement conservé ($adaptedGap ${plural(adaptedGap, "jour")}). Prochaine révision $nextDay."
+                }
+                // L’arrondi ne change pas l’intervalle : inutile d’annoncer « 4 jours au lieu de 4j ».
+                currentRev.programmeId != null && adaptedGap == defaultStepGap -> {
+                    actionType = if (grade > expected) ActionType.EXPANDED else ActionType.SHORTENED
+                    "${if (grade > expected) "Au-dessus" else "Au-dessous"} du niveau attendu ($grade/100) : intervalle conservé ($adaptedGap ${plural(adaptedGap, "jour")}). Prochaine révision $nextDay."
                 }
                 grade > expected -> {
                     actionType = ActionType.EXPANDED

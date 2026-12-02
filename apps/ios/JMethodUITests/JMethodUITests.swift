@@ -89,7 +89,7 @@ final class JMethodUITests: XCTestCase {
         XCTAssertTrue(validate.waitForExistence(timeout: 10))
         XCTAssertFalse(validate.isEnabled, "aucune note choisie au départ")
         capture(app, "16-score-empty")
-        app.buttons["75 sur 100, Bien"].firstMatch.tap()
+        app.buttons["75 sur 100, Presque tout"].firstMatch.tap()
         capture(app, "16-score-selected")
         scrollTo(validate, in: app)
         validate.tap()

@@ -121,7 +121,8 @@ class StatsSettingsVectorsTest {
                 fix.weak?.let { assertEquals(label, it, model.weakSubjects.map { row -> row.subject.id }) }
             } else {
                 assertEquals(label, e.getValue("overallAvgScore").jsonPrimitive.int, model.overallAvgScore)
-                assertEquals(label, e.str("balanceLabel"), model.balanceLabel)
+                // D15 : « équilibre » devient « niveau attendu ».
+                assertEquals(label, if (e.str("balanceLabel") == "Sous l’équilibre") "Sous le niveau attendu" else "Au niveau attendu", model.balanceLabel)
                 assertEquals(label, e.getValue("weakSubjects").jsonArray.map { it.jsonPrimitive.content }, model.weakSubjects.map { it.subject.id })
             }
         }
@@ -171,7 +172,7 @@ class StatsSettingsVectorsTest {
         assertNull(empty.subjects.single().avgScore)
         val scored = StatsModel.build(listOf(course), listOf(pendingScored, nullScore, revision("d", "2026-11-11", 40)), listOf(subject), today)
         assertEquals(40, scored.overallAvgScore)
-        assertEquals("Sous l’équilibre", scored.balanceLabel)
+        assertEquals("Sous le niveau attendu", scored.balanceLabel)
         assertEquals(listOf("maths"), scored.weakSubjects.map { it.subject.id })
         assertEquals("Sur 1 matière", scored.subjectsLine)
     }

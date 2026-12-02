@@ -331,7 +331,7 @@ private fun Algorithm(draft: SettingsDraft, viewModel: SettingsViewModel) {
                 },
             )
             Text(
-                "Le niveau attendu monte avec les J, de 50 à J1 jusqu’à 90 à partir de J30. Une note trop en dessous programme une séance de rattrapage le lendemain (J+1).",
+                "Le niveau attendu suit la courbe de l’oubli : de 50 à J1 jusqu’à 90 à partir de J30. Une note trop en dessous programme une séance de rattrapage le lendemain (J+1).",
                 style = MaterialTheme.typography.bodySmall, color = JColors.Slate600,
             )
         }

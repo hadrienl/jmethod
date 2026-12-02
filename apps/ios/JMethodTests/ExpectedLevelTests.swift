@@ -83,7 +83,7 @@ final class ExpectedLevelTests: XCTestCase {
         let doc = try programme()
         let outcome = try submit(doc, try session(doc, 0).id, nil)
         XCTAssertEqual(outcome.revisions.filter { $0.status != .completed }.map(\.scheduledDate), doc.revisions.dropFirst().map(\.scheduledDate))
-        XCTAssertEqual(outcome.toast?.title, "Première séance validée")
+        XCTAssertEqual(outcome.toast?.title, "Séance J0 validée")
         XCTAssertEqual(outcome.revisions.first { $0.status == .completed }?.ungraded, true)
         XCTAssertEqual(StatsScreen(courses: doc.courses, revisions: outcome.revisions, subjects: doc.subjects, today: start).overallAvgLabel, "—")
     }
@@ -93,7 +93,7 @@ final class ExpectedLevelTests: XCTestCase {
         let doc = try programme()
         let outcome = try submit(doc, try session(doc, 0).id, nil, date: "2026-11-30")
         XCTAssertEqual(outcome.revisions.first { $0.stepLabel == "J1" }?.scheduledDate, "2026-11-24")
-        XCTAssertEqual(outcome.toast?.message, "Première séance validée. La prochaine révision est déjà au programme.")
+        XCTAssertEqual(outcome.toast?.message, "Séance J0 validée. La prochaine révision est déjà au programme.")
     }
 
     func testGradeIsRequiredAfterFirstSession() throws {
@@ -142,6 +142,6 @@ final class ExpectedLevelTests: XCTestCase {
         }
         XCTAssertTrue(try stats(3).weakSubjects.isEmpty)
         XCTAssertEqual(try stats(30).weakSubjects.map(\.subject.id), ["maths"])
-        XCTAssertEqual(try stats(100).balanceLabel, "Sous l’équilibre")
+        XCTAssertEqual(try stats(100).balanceLabel, "Sous le niveau attendu")
     }
 }

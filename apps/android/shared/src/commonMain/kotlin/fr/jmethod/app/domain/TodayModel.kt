@@ -238,7 +238,7 @@ object ScoreSubmission {
             revisions = updated,
             celebrate = programme.due.isNotEmpty() && remaining.due.isEmpty(),
             toast = Toast(
-                title = if (emergency) "Rattrapage programmé" else if (grade == null) "Première séance validée" else "Révision validée ($grade/100)",
+                title = if (emergency) "Rattrapage programmé" else if (grade == null) "Séance J0 validée" else "Révision validée ($grade/100)",
                 message = result.explanation.message,
                 type = if (emergency) ToastType.WARNING else ToastType.SUCCESS,
             ),
@@ -261,6 +261,7 @@ data class ScorePreview(
         /** Couleurs et effets selon l’écart au niveau attendu ; à 50, seuils d’origine du web (30, 50, 75, 85). */
         fun of(score: Int, sensitivity: Double, emergencyThreshold: Int, expected: Int = ExpectedLevel.NEUTRAL): ScorePreview {
             val factor = 1 + ((score - expected) / 50.0) * sensitivity
+            val smallChange = jsRound(kotlin.math.abs(factor - 1) * 100) == 0
             val band = when {
                 score < expected - 20 -> Band.ROSE
                 score < expected -> Band.AMBER
@@ -276,11 +277,13 @@ data class ScorePreview(
                 )
                 score < expected -> ScorePreview(
                     Tone.SHORTENED, "Révision rapprochée",
-                    "Difficultés constatées : les prochaines révisions seront rapprochées de -${jsRound((1 - factor) * 100)}%.", band, confetti,
+                    if (smallChange) "Un peu sous le niveau attendu : les prochaines révisions pourront être légèrement rapprochées selon l’arrondi en jours."
+                    else "Difficultés constatées : les prochaines révisions seront rapprochées de -${jsRound((1 - factor) * 100)}%.", band, confetti,
                 )
                 score > expected -> ScorePreview(
                     Tone.EXPANDED, "Révision espacée",
-                    "Très bonne maîtrise : les prochaines révisions seront espacées de +${jsRound((factor - 1) * 100)}%.", band, confetti,
+                    if (smallChange) "Un peu au-dessus du niveau attendu : les prochaines révisions pourront être légèrement espacées selon l’arrondi en jours."
+                    else "Très bonne maîtrise : les prochaines révisions seront espacées de +${jsRound((factor - 1) * 100)}%.", band, confetti,
                 )
                 else -> ScorePreview(
                     Tone.EXACT, "On garde le même rythme",

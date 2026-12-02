@@ -69,8 +69,8 @@ struct StatsScreen: Equatable {
         overallAvgLabel = overall.map(String.init) ?? "—"
         balanceLabel = switch Self.averageGap(revisions) {
         case nil: "Pas encore de note"
-        case let value? where value >= 0: "Au-dessus de l’équilibre"
-        default: "Sous l’équilibre"
+        case let value? where value >= 0: "Au niveau attendu"
+        default: "Sous le niveau attendu"
         }
         streakDays = streak
         streakLabel = "\(streak)"

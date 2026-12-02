@@ -232,7 +232,7 @@ class DesktopTour {
                 waitForText("Choisis ta note")
                 onNodeWithText("Valider la révision").assertIsNotEnabled()
                 shot(dir, "compact-390-score-empty")
-                onNodeWithText("Ça revient").performScrollTo().performClick()
+                onNodeWithText("La moitié").performScrollTo().performClick()
                 waitForIdle(); shot(dir, "compact-390-score-chosen")
                 onNodeWithText("Valider la révision").assertIsEnabled()
             }

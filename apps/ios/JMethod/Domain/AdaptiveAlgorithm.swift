@@ -102,8 +102,8 @@ enum AdaptiveAlgorithm {
             let next = revisions[(targetIndex + 1)...].first { $0.status != .completed }?.scheduledDate
             let message = switch next {
             case nil: "Bravo ! Tu as validé le cycle complet de révisions de ce cours !"
-            case let date? where date <= reference: "Première séance validée. La prochaine révision est déjà au programme."
-            case let date?: "Première séance validée. Prochaine révision \(nextReviewPhrase(date, today: completionDate))."
+            case let date? where date <= reference: "Séance J0 validée. La prochaine révision est déjà au programme."
+            case let date?: "Séance J0 validée. Prochaine révision \(nextReviewPhrase(date, today: completionDate))."
             }
             return Result(updatedRevisions: revisions, explanation: .init(score: nil, factor: 1, message: message, actionType: .exact, nextDate: next))
         }
@@ -168,6 +168,10 @@ enum AdaptiveAlgorithm {
             if grade == expected {
                 actionType = .exact
                 message = "Niveau idéal (\(grade)/100) : Intervalle d'origine parfaitement conservé (\(dayCount(adaptedGap))). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
+            } else if current.programmeId != nil, adaptedGap == defaultStepGap {
+                // L’arrondi ne change pas l’intervalle : inutile d’annoncer « 4 jours au lieu de 4j ».
+                actionType = grade > expected ? .expanded : .shortened
+                message = "\(grade > expected ? "Au-dessus" : "Au-dessous") du niveau attendu (\(grade)/100) : intervalle conservé (\(dayCount(adaptedGap))). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
             } else if grade > expected {
                 actionType = .expanded
                 let percent = jsRound((factor - 1) * 100)

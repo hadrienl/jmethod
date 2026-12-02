@@ -66,8 +66,8 @@ extension Constants {
 
     /// Préréglages de l'autoévaluation (`ScoreModal.tsx`) ; curseur de 0 à 100 par pas de 1, vide au départ.
     static let scorePresets: [ScorePreset] = [
-        .init(value: 0, sub: "Pas encore"), .init(value: 25, sub: "Difficile"), .init(value: 50, sub: "Ça revient"),
-        .init(value: 75, sub: "Bien"), .init(value: 100, sub: "Parfait"),
+        .init(value: 0, sub: "Rien"), .init(value: 25, sub: "Un peu"), .init(value: 50, sub: "La moitié"),
+        .init(value: 75, sub: "Presque tout"), .init(value: 100, sub: "Tout"),
     ]
     static let scoreStep = 1
 }

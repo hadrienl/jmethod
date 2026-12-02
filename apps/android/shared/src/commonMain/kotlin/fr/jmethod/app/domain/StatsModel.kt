@@ -85,8 +85,8 @@ data class StatsModel(
                 overallAvgLabel = overall?.toString() ?: "—",
                 balanceLabel = when {
                     overallGap == null -> "Pas encore de note"
-                    overallGap >= 0 -> "Au-dessus de l’équilibre"
-                    else -> "Sous l’équilibre"
+                    overallGap >= 0 -> "Au niveau attendu"
+                    else -> "Sous le niveau attendu"
                 },
                 streakDays = streak,
                 streakLabel = "$streak",

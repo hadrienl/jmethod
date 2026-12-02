@@ -36,7 +36,7 @@ object ExpectedLevel {
 
     /** Ligne sous la question de l’autoévaluation. */
     fun hint(revision: Revision, adaptive: Boolean): String {
-        val expected = of(revision) ?: return "C’est ta première séance sur ce cours : pas de note. Valide quand tu l’as appris."
+        val expected = of(revision) ?: return "À J0, tu apprends ton cours : il n’y a encore rien à te rappeler. Valide quand tu l’as appris."
         val level = if (revision.isEmergencySession == true) "Pour ce rattrapage, on attend environ $expected/100."
             else if (revision.programmeId == null || revision.nominalOffsetDays == null) "On attend environ $expected/100."
             else "À J${revision.nominalOffsetDays}, on attend environ $expected/100."

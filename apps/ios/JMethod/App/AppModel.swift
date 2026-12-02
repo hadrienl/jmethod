@@ -288,7 +288,8 @@ final class AppModel {
                 revisionId: revisionId, score: score.map { max(0, min(100, $0)) }, now: now(), programmes: document.programmes
             )
         } catch {
-            toast = .init(title: "Séance non enregistrée", message: "Les dates de ce cours sont invalides.", kind: .warning)
+            let message = (error as? RevisionProgrammes.Failure)?.message ?? "Les dates de ce cours sont invalides."
+            toast = .init(title: "Séance non enregistrée", message: message, kind: .warning)
             return nil
         }
         today = outcome.today
