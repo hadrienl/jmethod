@@ -70,6 +70,8 @@ targets:
         buildPhase: resources
       - path: ../../native/shared/domain/programme-vectors.json
         buildPhase: resources
+      - path: ../../native/shared/domain/expected-level-vectors.json
+        buildPhase: resources
       - path: ../../native/shared/domain/constants.json
         buildPhase: resources
       - path: ../../native/shared/notebook-course-vectors.json

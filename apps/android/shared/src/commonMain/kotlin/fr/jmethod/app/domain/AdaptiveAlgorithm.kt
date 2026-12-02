@@ -83,8 +83,18 @@ object AdaptiveAlgorithm {
         )
         revisions[targetIndex] = currentRev
 
-        // J0 : aucune note, l’espacement prévu est conservé à partir du jour réel de la séance.
-        val factor = if (grade == null || expected == null) 1.0 else 1 + ((grade - expected) / 50.0) * settings.sensitivity
+        // J0 : aucune note, aucune date déplacée, même validé en retard.
+        if (grade == null || expected == null) {
+            val next = revisions.drop(targetIndex + 1).firstOrNull { it.status != RevisionStatus.COMPLETED }?.scheduledDate
+            val message = when {
+                next == null -> "Bravo ! Tu as validé le cycle complet de révisions de ce cours !"
+                next <= referenceDate -> "Première séance validée. La prochaine révision est déjà au programme."
+                else -> "Première séance validée. Prochaine révision ${FrenchDates.relativeDay(LocalDate.parse(next), now.atZone(zone).toLocalDate())}."
+            }
+            return Result(revisions, Explanation(null, 1.0, message, ActionType.EXACT, next))
+        }
+
+        val factor = 1 + ((grade - expected) / 50.0) * settings.sensitivity
 
         val nextPendingIndex = revisions.withIndex().indexOfFirst { (idx, r) ->
             idx > targetIndex && r.status == RevisionStatus.PENDING && r.isEmergencySession != true
@@ -95,7 +105,7 @@ object AdaptiveAlgorithm {
         var nextDateStr: String? = null
         val reference = LocalDate.parse(referenceDate)
 
-        if (grade != null && expected != null && ExpectedLevel.needsCatchUp(grade, expected, settings.emergencyThreshold)) {
+        if (ExpectedLevel.needsCatchUp(grade, expected, settings.emergencyThreshold)) {
             actionType = ActionType.EMERGENCY
             val emergencyDate = reference.plusDays(1).toString()
             nextDateStr = emergencyDate
@@ -145,7 +155,6 @@ object AdaptiveAlgorithm {
             val nextDay = FrenchDates.relativeDay(nextDate, now.atZone(zone).toLocalDate())
             // Écart D7 : accord du nombre de jours (« 1 jour », le web écrit « 1 jours »).
             message = when {
-                grade == null || expected == null -> "Première séance validée. Prochaine révision $nextDay."
                 grade == expected -> {
                     actionType = ActionType.EXACT
                     "Niveau idéal ($grade/100) : Intervalle d'origine parfaitement conservé ($adaptedGap ${plural(adaptedGap, "jour")}). Prochaine révision $nextDay."
@@ -162,8 +171,7 @@ object AdaptiveAlgorithm {
                 }
             }
         } else {
-            message = if (grade == null) "Bravo ! Tu as validé le cycle complet de révisions de ce cours !"
-                else "Bravo ! Tu as validé le cycle complet de révisions de ce cours avec la note de $grade/100 !"
+            message = "Bravo ! Tu as validé le cycle complet de révisions de ce cours avec la note de $grade/100 !"
         }
 
         return Result(revisions, Explanation(grade, factor, message, actionType, nextDateStr))

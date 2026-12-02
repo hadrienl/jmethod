@@ -76,11 +76,12 @@ class ExpectedLevelTest {
         assertEquals("—", StatsModel.build(doc.courses, outcome.revisions, doc.subjects, LocalDate.parse(start)).overallAvgLabel)
     }
 
-    /** J0 validé en retard : la prochaine séance ne tombe pas avant la découverte. */
-    @Test fun lateFirstSessionShiftsWithThePupil() {
+    /** J0 validé en retard : les dates restent, les séances passées sont dues. */
+    @Test fun lateFirstSessionKeepsDates() {
         val doc = programme()
         val outcome = submit(doc, doc.session(0).id, null, "2026-11-30")
-        assertEquals("2026-12-01", outcome.revisions.first { it.stepLabel == "J1" }.scheduledDate)
+        assertEquals("2026-11-24", outcome.revisions.first { it.stepLabel == "J1" }.scheduledDate)
+        assertEquals("Première séance validée. La prochaine révision est déjà au programme.", outcome.toast!!.message)
     }
 
     @Test fun gradeIsRequiredAfterFirstSession() {

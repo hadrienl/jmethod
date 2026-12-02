@@ -5,11 +5,13 @@ enum AdaptiveAlgorithm {
     enum Failure: Error, Equatable, LocalizedError {
         case revisionNotFound(String)
         case invalidDate(String)
+        case missingScore
 
         /// Même texte que l'exception du web.
         var errorDescription: String? {
             switch self {
             case .revisionNotFound(let id): "Revision \(id) non trouvée"
+            case .missingScore: "Choisis une note pour valider cette séance."
             case .invalidDate(let value): "Date invalide : \(value)"
             }
         }
@@ -20,7 +22,8 @@ enum AdaptiveAlgorithm {
     }
 
     struct Explanation: Equatable, Sendable {
-        var score: Int
+        /// nil : séance sans note (J0).
+        var score: Int?
         var factor: Double
         var message: String
         var actionType: ActionType
@@ -61,7 +64,7 @@ enum AdaptiveAlgorithm {
     static func applyReview(
         courseRevisions: [Revision],
         revisionId: String,
-        score: Int,
+        score: Int?,
         settings: AppSettings,
         actualCompletionDate: String? = nil,
         schedulingReferenceDate: String? = nil,
@@ -85,23 +88,37 @@ enum AdaptiveAlgorithm {
         guard let targetIndex = revisions.firstIndex(where: { $0.id == revisionId }) else { throw Failure.revisionNotFound(revisionId) }
 
         var current = revisions[targetIndex]
+        let expected = ExpectedLevel.of(current)
+        guard expected == nil || score != nil else { throw Failure.missingScore }
+        let grade = expected == nil ? nil : score
         current.completedDate = completionDate
-        current.score = score
+        current.score = grade
         current.status = .completed
         revisions[targetIndex] = current
 
-        let factor = 1 + (Double(score) - 50) / 50 * settings.sensitivity
+        let reference = schedulingReferenceDate ?? completionDate
+        // J0 : aucune note, aucune date déplacée, même validé en retard.
+        guard let grade, let expected else {
+            let next = revisions[(targetIndex + 1)...].first { $0.status != .completed }?.scheduledDate
+            let message = switch next {
+            case nil: "Bravo ! Tu as validé le cycle complet de révisions de ce cours !"
+            case let date? where date <= reference: "Première séance validée. La prochaine révision est déjà au programme."
+            case let date?: "Première séance validée. Prochaine révision \(nextReviewPhrase(date, today: completionDate))."
+            }
+            return Result(updatedRevisions: revisions, explanation: .init(score: nil, factor: 1, message: message, actionType: .exact, nextDate: next))
+        }
+
+        let factor = 1 + (Double(grade) - Double(expected)) / 50 * settings.sensitivity
         let nextPendingIndex = revisions.indices.first { index in
             index > targetIndex && revisions[index].status == .pending && revisions[index].isEmergencySession != true
         }
-        let reference = schedulingReferenceDate ?? completionDate
         let interval: (Int) -> Int? = { settings.intervals.indices.contains($0) ? settings.intervals[$0] : nil }
 
         var actionType = ActionType.exact
         var message = ""
         var nextDate: String?
 
-        if Double(score) < settings.emergencyThreshold {
+        if ExpectedLevel.needsCatchUp(score: grade, expected: expected, threshold: settings.emergencyThreshold) {
             actionType = .emergency
             guard let emergencyDate = SchoolDay.adding(1, to: reference) else { throw Failure.invalidDate(reference) }
             nextDate = emergencyDate
@@ -118,7 +135,7 @@ enum AdaptiveAlgorithm {
                 rhythmStepId: current.rhythmStepId, nominalOffsetDays: current.nominalOffsetDays, originRevisionId: current.programmeId == nil ? nil : current.id
             )
             revisions.insert(emergency, at: targetIndex + 1)
-            message = "Score difficile (\(score)/100) : Une session de rattrapage immédiate est programmée pour demain afin de consolider l'ancrage."
+            message = "Score difficile (\(grade)/100) : Une session de rattrapage immédiate est programmée pour demain afin de consolider l'ancrage."
         } else if let nextPendingIndex {
             var next = revisions[nextPendingIndex]
             let currentInterval = current.nominalOffsetDays ?? interval(current.stepIndex) ?? 0
@@ -148,25 +165,25 @@ enum AdaptiveAlgorithm {
                 index += 1
             }
 
-            if score == 50 {
+            if grade == expected {
                 actionType = .exact
-                message = "Niveau idéal (50/100) : Intervalle d'origine parfaitement conservé (\(dayCount(adaptedGap))). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
-            } else if score > 50 {
+                message = "Niveau idéal (\(grade)/100) : Intervalle d'origine parfaitement conservé (\(dayCount(adaptedGap))). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
+            } else if grade > expected {
                 actionType = .expanded
                 let percent = jsRound((factor - 1) * 100)
-                message = "Excellente maîtrise (\(score)/100) : Intervalle espacé de +\(percent)% (\(dayCount(adaptedGap)) au lieu de \(defaultStepGap)j). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
+                message = "Excellente maîtrise (\(grade)/100) : Intervalle espacé de +\(percent)% (\(dayCount(adaptedGap)) au lieu de \(defaultStepGap)j). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
             } else {
                 actionType = .shortened
                 let percent = jsRound((1 - factor) * 100)
-                message = "Difficultés constatées (\(score)/100) : Intervalle rapproché de -\(percent)% (\(dayCount(adaptedGap)) au lieu de \(defaultStepGap)j). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
+                message = "Difficultés constatées (\(grade)/100) : Intervalle rapproché de -\(percent)% (\(dayCount(adaptedGap)) au lieu de \(defaultStepGap)j). Prochaine révision \(nextReviewPhrase(scheduled, today: completionDate))."
             }
         } else {
-            message = "Bravo ! Tu as validé le cycle complet de révisions de ce cours avec la note de \(score)/100 !"
+            message = "Bravo ! Tu as validé le cycle complet de révisions de ce cours avec la note de \(grade)/100 !"
         }
 
         return Result(
             updatedRevisions: revisions,
-            explanation: .init(score: score, factor: factor, message: message, actionType: actionType, nextDate: nextDate)
+            explanation: .init(score: grade, factor: factor, message: message, actionType: actionType, nextDate: nextDate)
         )
     }
 

@@ -64,13 +64,12 @@ extension Constants {
         var id: Int { value }
     }
 
-    /// Préréglages de l'autoévaluation (`ScoreModal.tsx`) ; curseur de 0 à 100 par pas de 5, valeur initiale 50.
+    /// Préréglages de l'autoévaluation (`ScoreModal.tsx`) ; curseur de 0 à 100 par pas de 1, vide au départ.
     static let scorePresets: [ScorePreset] = [
         .init(value: 0, sub: "Pas encore"), .init(value: 25, sub: "Difficile"), .init(value: 50, sub: "Ça revient"),
-        .init(value: 75, sub: "Maîtrisé"), .init(value: 100, sub: "Parfait"),
+        .init(value: 75, sub: "Bien"), .init(value: 100, sub: "Parfait"),
     ]
-    static let scoreStep = 5
-    static let initialScore = 50
+    static let scoreStep = 1
 }
 
 extension Subject {

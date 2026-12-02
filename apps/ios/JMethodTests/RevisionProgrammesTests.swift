@@ -24,7 +24,7 @@ final class RevisionProgrammesTests: XCTestCase {
         for row in try XCTUnwrap(vectors["calendars"] as? [[String: Any]]) {
             let result = try RevisionProgrammes.start(document(), courseIds: ["c1","c2"], startDate: try XCTUnwrap(row["start"] as? String), id: "p")
             XCTAssertEqual(result.revisions.map(\.scheduledDate), row["dates"] as? [String])
-            XCTAssertEqual(result.revisions.count, 9)
+            XCTAssertEqual(result.revisions.count, 8)
             XCTAssertTrue(result.revisions.allSatisfy { $0.courseIds == ["c1","c2"] })
             XCTAssertFalse(result.revisions.contains { $0.applies(to: "c3") })
             XCTAssertEqual(RevisionProgrammes.references(result.revisions[0], courses: result.courses), "C1 + C2")
@@ -50,7 +50,9 @@ final class RevisionProgrammesTests: XCTestCase {
     }
     func testReapplyRetainsHistoryAndEmergencyAndNominalGaps() throws {
         var doc = try RevisionProgrammes.start(document(), courseIds: ["c1","c2"], startDate: "2026-11-23", id: "p")
-        doc.revisions = try score(doc, id: doc.revisions[0].id, value: 0).revisions
+        // J0 ne se note pas : le rattrapage vient de J1.
+        doc.revisions = try score(doc, id: doc.revisions[0].id).revisions
+        doc.revisions = try score(doc, id: try XCTUnwrap(doc.revisions.first { $0.stepLabel == "J1" }).id, value: 0).revisions
         let retained = doc.revisions.filter { $0.status == .completed || $0.isEmergencySession == true }
         let rhythm = RevisionRhythm(id: "new", name: "Nouveau", revision: 2, steps: [
             .init(id: "zero", offsetDays: 0, phase: .encodage), .init(id: "three", offsetDays: 3, phase: .encodage), .init(id: "ten", offsetDays: 10, phase: .consolidation)])
@@ -60,8 +62,8 @@ final class RevisionProgrammesTests: XCTestCase {
         XCTAssertEqual(applied, try RevisionProgrammes.reapply(applied, programmeIds: ["p"], rhythm: rhythm))
         let emergency = try XCTUnwrap(applied.revisions.first { $0.isEmergencySession == true })
         let scored = try score(applied, id: emergency.id)
-        XCTAssertEqual(scored.revisions.first { $0.stepLabel == "J3" }?.scheduledDate, "2026-11-26")
-        XCTAssertEqual(scored.revisions.first { $0.stepLabel == "J10" }?.scheduledDate, "2026-12-03")
+        XCTAssertEqual(scored.revisions.first { $0.stepLabel == "J3" }?.scheduledDate, "2026-11-25")
+        XCTAssertEqual(scored.revisions.first { $0.stepLabel == "J10" }?.scheduledDate, "2026-12-02")
     }
     func testNextSessionPrioritizesRetainedEmergencyAfterRhythmReindexing() throws {
         var doc = try RevisionProgrammes.start(document(), courseIds: ["c1","c2"], startDate: "2026-11-23", id: "p")
@@ -74,7 +76,7 @@ final class RevisionProgrammesTests: XCTestCase {
         let emergency = try XCTUnwrap(doc.revisions.first { $0.isEmergencySession == true })
         var rhythm = RevisionRhythm.standard; rhythm.revision = 2; rhythm.steps.removeAll { [1,3].contains($0.offsetDays) }
         let updated = try RevisionProgrammes.reapply(doc, programmeIds: ["p"], rhythm: rhythm)
-        XCTAssertLessThan(try XCTUnwrap(updated.revisions.first { $0.stepLabel == "J14" }).stepIndex, emergency.stepIndex)
+        XCTAssertLessThan(try XCTUnwrap(updated.revisions.first { $0.stepLabel == "J15" }).stepIndex, emergency.stepIndex)
         XCTAssertEqual(RevisionSession.nextOfCourse("c1", revisions: updated.revisions)?.id, emergency.id)
         XCTAssertEqual(RevisionSession.nextOfCourse("c2", revisions: updated.revisions)?.id, emergency.id)
     }

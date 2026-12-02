@@ -7,7 +7,7 @@ struct RhythmSettingsCard: View {
     @State private var day = ""
     @State private var message: String?
     @State private var showingPreview = false
-    private var base: RevisionRhythm { app.document.settings.rhythm ?? .standard }
+    private var base: RevisionRhythm { RevisionProgrammes.selectedRhythm(app.document.settings) }
     private var rhythm: RevisionRhythm {
         var result = base
         result.steps = steps

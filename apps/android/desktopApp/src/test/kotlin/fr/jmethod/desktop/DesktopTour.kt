@@ -9,6 +9,8 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -206,6 +208,33 @@ class DesktopTour {
                 waitForIdle(); shot(dir, "compact-390-course-sheet")
                 back()
                 assertEquals(1, onAllNodes(isRoot()).fetchSemanticsNodes().size)
+            }
+            if (!demo) scene(390, 1000, container, Owners()) {
+                waitForIdle()
+                tab("Mes cours")
+                // J0 se valide sans note ; ensuite, curseur vide et repère du niveau attendu.
+                onAllNodesWithText("Additionner des fractions").onFirst().performClick()
+                waitForIdle()
+                onAllNodesWithText("Valider").onFirst().performScrollTo().performClick()
+                onNodeWithText("Faire le point").performClick()
+                waitForText("Valider la séance")
+                shot(dir, "compact-390-score-first")
+                onNodeWithText("Valider la séance").performScrollTo().performClick()
+                waitForIdle(); shot(dir, "compact-390-score-first-done")
+            }
+            if (!demo) scene(390, 1000, container, Owners()) {
+                waitForIdle()
+                tab("Mes cours")
+                onAllNodesWithText("Additionner des fractions").onFirst().performClick()
+                waitForIdle()
+                onAllNodesWithText("Valider").onFirst().performScrollTo().performClick()
+                onNodeWithText("Faire le point").performClick()
+                waitForText("Choisis ta note")
+                onNodeWithText("Valider la révision").assertIsNotEnabled()
+                shot(dir, "compact-390-score-empty")
+                onNodeWithText("Ça revient").performScrollTo().performClick()
+                waitForIdle(); shot(dir, "compact-390-score-chosen")
+                onNodeWithText("Valider la révision").assertIsEnabled()
             }
             if (demo) {
                 // « Rester connecté » : identifiants dans le Trousseau, puis reconnexion silencieuse au lancement suivant.

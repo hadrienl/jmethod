@@ -70,7 +70,7 @@ enum SettingsLogic {
 
     static func sensitivityLabel(_ sensitivity: Double) -> String { "Impact max : ±\(jsRound(sensitivity * 100))%" }
 
-    static func thresholdLabel(_ threshold: Double) -> String { "Seuil d'urgence (Rattrapage J+1) : < \(jsNumber(threshold))/100" }
+    static func thresholdLabel(_ threshold: Double) -> String { "Rattrapage à plus de \(jsNumber(ExpectedLevel.catchUpGap(threshold))) points sous le niveau attendu" }
 
     /// Seule la couleur change ; l'ordre et les autres champs sont conservés.
     static func subjectColor(_ subjects: [Subject], subjectId: String, color: String) -> [Subject] {

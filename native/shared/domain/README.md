@@ -10,6 +10,7 @@ Les apps natives (`apps/ios`, `apps/android`) portent à l’identique la logiqu
 | `generate-vectors.mjs` | Générateur (Node, esbuild déjà présent via Vite, aucune dépendance ajoutée) |
 | `domain-vectors.json` | Cas nommés : entrées complètes et sorties attendues |
 | `constants.json` | Matières, intervalles et réglages par défaut, configuration des phases, libellés d’Aujourd’hui et du Planning, préréglages de score, bornes des curseurs de Réglages |
+| `expected-level-vectors.json` | Niveau attendu par J, écarts de rattrapage, aperçus de score et validations (écart D15) ; écrit à la main, hors générateur |
 
 ## Régénération
 

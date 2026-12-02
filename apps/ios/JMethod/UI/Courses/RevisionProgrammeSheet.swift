@@ -6,7 +6,7 @@ struct RevisionProgrammeSheet: View {
     @State private var selected = Set<String>()
     @State private var date: Date = SchoolDay.displayDate( SchoolDay.adding(1, to: SchoolDay.today()) ?? "") ?? Date()
     private var subjectId: String? { app.document.courses.first { selected.contains($0.id) }?.subjectId }
-    private var rhythm: RevisionRhythm { app.document.settings.rhythm ?? .standard }
+    private var rhythm: RevisionRhythm { RevisionProgrammes.selectedRhythm(app.document.settings) }
     var body: some View {
         NavigationStack {
             Form {

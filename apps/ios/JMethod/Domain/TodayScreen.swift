@@ -104,7 +104,7 @@ struct TodayScreen: Equatable {
                     courseLine: revision.programmeId == nil ? "\(course.chapter) · \(course.displayReference)" : RevisionProgrammes.references(revision, courses: courses),
                     title: course.title,
                     done: done,
-                    doneLabel: done ? "Fait · \(revision.score.map(String.init) ?? "")/100" : nil,
+                    doneLabel: done ? (revision.ungraded ? "Fait" : "Fait · \(revision.score.map(String.init) ?? "")/100") : nil,
                     canValidate: !done
                 )
             }

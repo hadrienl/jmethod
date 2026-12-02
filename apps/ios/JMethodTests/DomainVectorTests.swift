@@ -357,8 +357,7 @@ final class DomainVectorTests: XCTestCase {
         let presets = try XCTUnwrap(constants["SCORE_PRESETS"] as? [[String: Any]])
         check(Constants.scorePresets.map(\.value), presets.compactMap { $0["val"] as? Int })
         check(Constants.scorePresets.map(\.sub), presets.compactMap { $0["sub"] as? String })
-        let slider = try XCTUnwrap(constants["SCORE_SLIDER"] as? [String: Int])
-        check(slider["step"], Constants.scoreStep)
-        check(slider["initial"], Constants.initialScore)
+        let slider = try XCTUnwrap(constants["SCORE_SLIDER"] as? [String: Any])
+        check(slider["step"] as? Int, Constants.scoreStep)
     }
 }

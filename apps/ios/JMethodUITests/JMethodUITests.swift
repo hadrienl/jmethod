@@ -87,7 +87,9 @@ final class JMethodUITests: XCTestCase {
         let app = launch(["-JMethodPreviewSheet", "score:fixture-maths-1-rev-4"])
         let validate = app.buttons["Valider la révision"].firstMatch
         XCTAssertTrue(validate.waitForExistence(timeout: 10))
-        app.buttons["75 sur 100, Maîtrisé"].firstMatch.tapIfExists()
+        XCTAssertFalse(validate.isEnabled, "aucune note choisie au départ")
+        capture(app, "16-score-empty")
+        app.buttons["75 sur 100, Bien"].firstMatch.tap()
         capture(app, "16-score-selected")
         scrollTo(validate, in: app)
         validate.tap()

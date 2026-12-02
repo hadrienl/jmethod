@@ -11,10 +11,14 @@ struct RevisionRhythm: Codable, Equatable, Hashable, Sendable {
     var name: String
     var revision: Int
     var steps: [RhythmStep]
-    static let standard = RevisionRhythm(id: "default", name: "Rythme des J", revision: 1,
-        steps: [0, 1, 3, 7, 14, 25, 45, 60, 100].map { day in
+    static let standard = standard(revision: 2, days: [0, 1, 3, 7, 15, 30, 50, 100])
+    /// Ancien défaut, enregistré dans les réglages à la migration : jamais choisi, donc remplacé par `standard`.
+    static let formerStandard = standard(revision: 1, days: [0, 1, 3, 7, 14, 25, 45, 60, 100])
+    private static func standard(revision: Int, days: [Int]) -> RevisionRhythm {
+        RevisionRhythm(id: "default", name: "Rythme des J", revision: revision, steps: days.map { day in
             RhythmStep(id: "day-\(day)", offsetDays: day, phase: day <= 3 ? .encodage : day <= 25 ? .consolidation : .recuperation)
         })
+    }
 }
 
 struct RevisionProgramme: Codable, Equatable, Sendable, Identifiable {
@@ -62,6 +66,10 @@ enum RevisionProgrammes {
             if !programme.needsReview && revision.status != .completed { try require(revision.nominalOffsetDays != nil && revision.rhythmStepId != nil) }
         }
     }
+    static func selectedRhythm(_ settings: AppSettings) -> RevisionRhythm {
+        guard let rhythm = settings.rhythm, rhythm != .formerStandard else { return .standard }
+        return rhythm
+    }
     static func references(_ revision: Revision, courses: [Course]) -> String {
         (revision.courseIds ?? [revision.courseId]).compactMap { id in courses.first { $0.id == id }?.displayReference }.joined(separator: " + ")
     }
@@ -74,7 +82,7 @@ enum RevisionProgrammes {
         guard courses.allSatisfy({ c in !document.revisions.contains { $0.applies(to: c.id) && $0.status != .completed } }) else {
             throw Failure(message: "Une feuille a déjà un programme en cours. Termine-le avant d’en commencer un autre.")
         }
-        let rhythm = document.settings.rhythm ?? .standard
+        let rhythm = selectedRhythm(document.settings)
         try validate(rhythm)
         let programme = RevisionProgramme(id: id, subjectId: courses[0].subjectId, courseIds: courseIds, startDate: startDate,
                                           rhythmSnapshot: rhythm, adaptiveEnabled: document.settings.adaptiveEnabled)

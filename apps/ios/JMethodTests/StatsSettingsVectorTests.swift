@@ -194,7 +194,9 @@ final class StatsSettingsVectorTests: XCTestCase {
                 check(SettingsLogic.sensitivityLabel(value), expected["label"] as? String, name)
                 check(SettingsLogic.jsNumber(SettingsLogic.snapSensitivity(value)), expected["valueText"] as? String, name)
             case "thresholdLabel":
-                check(SettingsLogic.thresholdLabel(try XCTUnwrap((input["emergencyThreshold"] as? NSNumber)?.doubleValue)), expected["label"] as? String, name)
+                // D15 : le seuil du web (« < 30/100 ») s’affiche comme un écart au niveau attendu.
+                let threshold = try XCTUnwrap((input["emergencyThreshold"] as? NSNumber)?.intValue)
+                check(SettingsLogic.thresholdLabel(Double(threshold)), "Rattrapage à plus de \(50 - threshold) points sous le niveau attendu", name)
             case "subjectColor":
                 check(SettingsLogic.subjectColor(try subjects(input["subjects"]), subjectId: try XCTUnwrap(input["subjectId"] as? String),
                                                  color: try XCTUnwrap(input["color"] as? String)),

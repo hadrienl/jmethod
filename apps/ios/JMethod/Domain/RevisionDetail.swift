@@ -49,7 +49,7 @@ struct RevisionDetail: Equatable {
         historyEmpty = items.isEmpty ? "Aucune session terminée avant celle-ci." : nil
         if revision.status == .completed {
             let when = revision.completedDate.map { " le \(FrenchDate.format($0, "dd/MM/yyyy"))" } ?? ""
-            completedLine = "Séance terminée\(when) · \(revision.score.map(String.init) ?? "—")/100"
+            completedLine = revision.ungraded ? "Séance terminée\(when)" : "Séance terminée\(when) · \(revision.score.map(String.init) ?? "—")/100"
         } else {
             completedLine = nil
         }

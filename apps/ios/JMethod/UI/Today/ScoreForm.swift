@@ -5,9 +5,11 @@ import SwiftUI
 struct ScoreForm: View {
     let app: AppModel
     let revisionId: String
-    let onValidate: (Int) -> Void
+    /// nil : J0, validé sans note.
+    let onValidate: (Int?) -> Void
     @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var score = Double(Constants.initialScore)
+    /// nil tant que l’élève n’a pas choisi de note.
+    @State private var score: Int?
     @State private var submitted = false
 
     var body: some View {
@@ -24,12 +26,14 @@ struct ScoreForm: View {
     }
 
     private func content(revision: Revision, course: Course, subject: Subject?) -> some View {
-        let value = Int(score)
         let settings = app.document.settings
-        let preview = ScorePreview(score: value, sensitivity: settings.sensitivity, emergencyThreshold: settings.emergencyThreshold)
+        let expected = ExpectedLevel.of(revision)
+        let preview: ScorePreview? = if let score, let expected {
+            ScorePreview(score: score, sensitivity: settings.sensitivity, emergencyThreshold: settings.emergencyThreshold, expected: expected)
+        } else { nil }
         let adaptive = app.document.programmes.first { $0.id == revision.programmeId }.map { $0.adaptiveEnabled && !$0.needsReview } ?? true
         let phaseColors = Theme.phase(revision.phase)
-        let toneColors = Theme.previewColors(preview.tone)
+        let toneColors = preview.map { Theme.previewColors($0.tone) }
 
         return ScrollView {
             VStack(alignment: .leading, spacing: Spacing.l) {
@@ -54,77 +58,91 @@ struct ScoreForm: View {
 
                 VStack(spacing: Spacing.m) {
                     VStack(spacing: Spacing.xxs) {
-                        Text("De quoi te souviens-tu sans regarder ton cours ?").font(.headline).foregroundStyle(Theme.text)
-                        Text(adaptive ? "Avec 50/100 on garde ton rythme actuel." : "Mode fixe : ton score ne modifie pas les prochaines dates.")
+                        Text(expected == nil ? "Tu découvres ce cours" : "De quoi te souviens-tu sans regarder ton cours ?").font(.headline).foregroundStyle(Theme.text)
+                        Text(ExpectedLevel.hint(revision, adaptive: adaptive))
                             .font(.footnote).foregroundStyle(Theme.textSecondary)
                     }
                     .multilineTextAlignment(.center)
-                    HStack(alignment: .firstTextBaseline, spacing: Spacing.xxs) {
-                        Text("\(value)")
-                            .font(.system(size: 56, weight: .bold, design: .rounded))
-                            .monospacedDigit()
-                            .foregroundStyle(Theme.scoreColor(preview.band))
-                            .contentTransition(.numericText(value: Double(value)))
-                        Text("/ 100").font(.title3.weight(.semibold)).foregroundStyle(Theme.textMuted)
-                    }
-                    .accessibilityHidden(true)
-                    Slider(value: $score, in: 0...100, step: Double(Constants.scoreStep))
-                        .tint(Theme.violet)
-                        .accessibilityLabel("Ton niveau de mémorisation sur 100")
-                        .accessibilityValue("\(value) sur 100")
-                    let columns = typeSize.isAccessibilitySize ? 2 : Constants.scorePresets.count
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: columns), spacing: Spacing.xs) {
-                        ForEach(Constants.scorePresets) { preset in
-                            let selected = value == preset.value
-                            Button { score = Double(preset.value) } label: {
-                                VStack(spacing: 2) {
-                                    Text("\(preset.value)").font(.subheadline.weight(.bold)).monospacedDigit()
-                                    Text(preset.sub).font(.caption2).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.center)
+                    if let expected {
+                        HStack(alignment: .firstTextBaseline, spacing: Spacing.xxs) {
+                            Text(score.map(String.init) ?? "—")
+                                .font(.system(size: 56, weight: .bold, design: .rounded))
+                                .monospacedDigit()
+                                .foregroundStyle(preview.map { Theme.scoreColor($0.band) } ?? Theme.textMuted)
+                                .contentTransition(.numericText(value: Double(score ?? 0)))
+                            Text("/ 100").font(.title3.weight(.semibold)).foregroundStyle(Theme.textMuted)
+                        }
+                        .accessibilityHidden(true)
+                        VStack(spacing: 0) {
+                            Slider(value: Binding(get: { Double(score ?? 0) }, set: { score = Int($0.rounded()) }), in: 0...100)
+                                .tint(score == nil ? Theme.textMuted : Theme.violet)
+                                .accessibilityLabel("Ton niveau de mémorisation sur 100")
+                                .accessibilityValue("\(score.map { "\($0) sur 100" } ?? "Aucune note choisie"), niveau attendu \(expected) sur 100")
+                                .accessibilityAdjustableAction { direction in
+                                    switch direction {
+                                    case .increment: score = min(100, (score ?? 0) + 5)
+                                    case .decrement: score = max(0, (score ?? 0) - 5)
+                                    @unknown default: break
+                                    }
                                 }
-                                .foregroundStyle(selected ? Theme.violetDeep : Theme.textSecondary)
-                                .frame(maxWidth: .infinity, minHeight: 52)
-                                .padding(.horizontal, 2)
-                                .background(selected ? Theme.violetTrack : Theme.surface, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
-                                .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
-                                    .strokeBorder(selected ? Theme.violet : Theme.border, lineWidth: selected ? 1.5 : 1))
-                                .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                            ExpectedMarker(expected: expected)
+                        }
+                        let columns = typeSize.isAccessibilitySize ? 2 : Constants.scorePresets.count
+                        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: Spacing.xs), count: columns), spacing: Spacing.xs) {
+                            ForEach(Constants.scorePresets) { preset in
+                                let selected = score == preset.value
+                                Button { score = preset.value } label: {
+                                    VStack(spacing: 2) {
+                                        Text("\(preset.value)").font(.subheadline.weight(.bold)).monospacedDigit()
+                                        Text(preset.sub).font(.caption2).lineLimit(2).minimumScaleFactor(0.85).multilineTextAlignment(.center)
+                                    }
+                                    .foregroundStyle(selected ? Theme.violetDeep : Theme.textSecondary)
+                                    .frame(maxWidth: .infinity, minHeight: 52)
+                                    .padding(.horizontal, 2)
+                                    .background(selected ? Theme.violetTrack : Theme.surface, in: RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                                    .overlay(RoundedRectangle(cornerRadius: Radius.control, style: .continuous)
+                                        .strokeBorder(selected ? Theme.violet : Theme.border, lineWidth: selected ? 1.5 : 1))
+                                    .contentShape(RoundedRectangle(cornerRadius: Radius.control, style: .continuous))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("\(preset.value) sur 100, \(preset.sub)")
+                                .accessibilityAddTraits(selected ? .isSelected : [])
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityLabel("\(preset.value) sur 100, \(preset.sub)")
-                            .accessibilityAddTraits(selected ? .isSelected : [])
                         }
                     }
                 }
                 .panel(padding: Spacing.m)
 
-                HStack(alignment: .top, spacing: Spacing.s) {
-                    Image(systemName: icon(preview.tone)).font(.body.weight(.semibold)).foregroundStyle(toneColors.text).accessibilityHidden(true)
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        Text(adaptive ? preview.title : "Dates conservées").font(.subheadline.weight(.semibold))
-                        Text(adaptive ? preview.description : "La séance sera validée avec ce score, sans déplacer les suivantes ni ajouter de rattrapage.").font(.footnote)
+                if expected != nil {
+                    HStack(alignment: .top, spacing: Spacing.s) {
+                        Image(systemName: preview.map { icon($0.tone) } ?? "hand.draw").font(.body.weight(.semibold)).foregroundStyle(toneColors?.text ?? Theme.textSecondary).accessibilityHidden(true)
+                        VStack(alignment: .leading, spacing: Spacing.xxs) {
+                            Text(preview.map { adaptive ? $0.title : "Dates conservées" } ?? "Choisis ta note").font(.subheadline.weight(.semibold))
+                            Text(preview.map { adaptive ? $0.description : "La séance sera validée avec ce score, sans déplacer les suivantes ni ajouter de rattrapage." } ?? "Place le curseur sur ce dont tu te souvenais avant de relire.").font(.footnote)
+                        }
+                        .foregroundStyle(toneColors?.text ?? Theme.textSecondary)
                     }
-                    .foregroundStyle(toneColors.text)
+                    .panel(padding: Spacing.m, fill: toneColors?.background ?? Theme.background)
+                    .accessibilityElement(children: .combine)
                 }
-                .panel(padding: Spacing.m, fill: toneColors.background)
-                .accessibilityElement(children: .combine)
 
                 Button {
                     // Une seule validation, même sur un double toucher.
                     guard !submitted else { return }
                     submitted = true
-                    onValidate(value)
+                    onValidate(score)
                 } label: {
-                    Label("Valider la révision", systemImage: "checkmark")
+                    Label(expected == nil ? "Valider la séance" : "Valider la révision", systemImage: "checkmark")
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(submitted || revision.status == .completed)
+                .disabled(submitted || (expected != nil && score == nil) || revision.status == .completed)
             }
             .padding(.horizontal, Spacing.screen)
             .padding(.top, Spacing.xs)
             .padding(.bottom, Spacing.l)
         }
         .background(Theme.surface)
-        .sensoryFeedback(.selection, trigger: value)
+        .sensoryFeedback(.selection, trigger: score)
     }
 
     private func icon(_ tone: ScorePreview.Tone) -> String {
@@ -134,5 +152,30 @@ struct ScoreForm: View {
         case .exact: "scope"
         case .expanded: "chart.line.uptrend.xyaxis"
         }
+    }
+}
+
+/// Repère du niveau attendu sous le curseur, aligné sur sa position (rail entre les demi-largeurs du bouton).
+private struct ExpectedMarker: View {
+    let expected: Int
+    @State private var labelWidth: CGFloat = 0
+    /// Demi-largeur du bouton du curseur : il s’est élargi avec iOS 26.
+    private var thumbInset: CGFloat { if #available(iOS 26, *) { 19 } else { 14 } }
+
+    var body: some View {
+        GeometryReader { proxy in
+            let inset = thumbInset
+            let x = inset + (proxy.size.width - 2 * inset) * CGFloat(expected) / 100
+            Capsule().fill(Theme.textSecondary).frame(width: 2, height: 8).position(x: x, y: 4)
+            Text("Attendu : \(expected)")
+                .font(.caption.monospacedDigit())
+                .foregroundStyle(Theme.textSecondary)
+                .fixedSize()
+                .background(GeometryReader { label in Color.clear.onAppear { labelWidth = label.size.width } })
+                .position(x: min(max(x, labelWidth / 2), proxy.size.width - labelWidth / 2), y: 20)
+        }
+        .frame(height: 30)
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        .accessibilityHidden(true)
     }
 }
