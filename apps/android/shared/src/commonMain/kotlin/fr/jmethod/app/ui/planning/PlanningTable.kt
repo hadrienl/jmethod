@@ -93,6 +93,9 @@ private fun ink(hex: String): Color = lerp(subjectColor(hex), JColors.Slate900, 
 
 /** Cadres anguleux, comme un calendrier de bureau. */
 private val Corner = RoundedCornerShape(2.dp)
+
+/** Bord gauche droit : le liseré garde la même épaisseur sur toute la hauteur. */
+private val BlockShape = RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
 private val TableCorner = 3.dp
 
 /** Titre accessible d’un jour : « Lundi 30 mars, 2 séances ». */
@@ -179,7 +182,7 @@ internal fun PlanningTableBody(
 @Composable
 private fun RevisionCard(tile: PlanningModel.Tile, day: PlanningModel.Day, modifier: Modifier, onOpen: (String) -> Unit) {
     Row(
-        modifier.clip(Corner).background(tint(tile.subject.color, if (tile.done) 0.08f else 0.22f))
+        modifier.clip(BlockShape).background(tint(tile.subject.color, if (tile.done) 0.08f else 0.22f))
             .clickable(onClickLabel = "Ouvrir la séance") { onOpen(tile.revisionId) }
             .clearAndSetSemantics {
                 contentDescription = "${day.accessibilityHeading}, ${tile.accessibilityLabel}"
@@ -198,7 +201,7 @@ private fun RevisionCard(tile: PlanningModel.Tile, day: PlanningModel.Day, modif
                     color = if (tile.done) JColors.Slate600 else ink(tile.subject.color), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Text(tile.title, style = MaterialTheme.typography.labelMedium, color = if (tile.done) JColors.Slate600 else JColors.Slate900, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Text(tile.phaseLine, style = MaterialTheme.typography.labelSmall, color = JColors.Slate600, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(tile.phaseLine, style = MaterialTheme.typography.labelSmall, color = if (tile.done) JColors.Slate600 else ink(tile.subject.color), maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -335,7 +338,7 @@ internal fun PlanningMonthTable(days: List<PlanningModel.Day>, onOpenDay: (Strin
 @Composable
 private fun MonthChip(tile: PlanningModel.Tile, day: PlanningModel.Day, modifier: Modifier, onOpen: (String) -> Unit) {
     Row(
-        modifier.clip(Corner).background(tint(tile.subject.color, if (tile.done) 0.08f else 0.22f))
+        modifier.clip(BlockShape).background(tint(tile.subject.color, if (tile.done) 0.08f else 0.22f))
             .clickable(onClickLabel = "Ouvrir la séance") { onOpen(tile.revisionId) }
             .clearAndSetSemantics {
                 contentDescription = "${day.accessibilityHeading}, ${tile.accessibilityLabel}"

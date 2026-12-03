@@ -159,9 +159,9 @@ private fun SheetHeader(subject: Subject?, phase: Phase?, badge: String?, title:
     Row(verticalAlignment = Alignment.Top) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                SubjectDot(subject?.color)
+                SubjectDot(subject?.color, 14.dp)
                 Spacer(Modifier.width(JSpacing.s))
-                Text(subject?.name ?: "Matière", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = JColors.Slate700)
+                Text(subject?.name ?: "Matière", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = JColors.Slate700)
             }
             Spacer(Modifier.height(JSpacing.s))
             Text(title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
@@ -170,7 +170,7 @@ private fun SheetHeader(subject: Subject?, phase: Phase?, badge: String?, title:
             if (badge != null && phase != null) {
                 Spacer(Modifier.height(JSpacing.s))
                 val (background, foreground) = phaseColors(phase)
-                Pill(badge, background, foreground)
+                Pill(badge, background, foreground, style = MaterialTheme.typography.titleMedium)
             }
         }
         IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
@@ -387,15 +387,15 @@ private fun MainPage(
             Row(verticalAlignment = Alignment.Top) {
                 Column(Modifier.weight(1f)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        SubjectDot(model.subject.color)
+                        SubjectDot(model.subject.color, 14.dp)
                         Spacer(Modifier.width(JSpacing.s))
-                        Text(model.subjectName, style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold, color = JColors.Slate700)
+                        Text(model.subjectName, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = JColors.Slate700)
                     }
                     Spacer(Modifier.height(JSpacing.s))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(JSpacing.s), verticalArrangement = Arrangement.spacedBy(JSpacing.xs)) {
                         val (phaseBackground, phaseForeground) = phaseColors(revision.phase)
-                        Pill("${model.stepLabel} · ${model.phaseLabel}", phaseBackground, phaseForeground)
-                        RevisionSession.lateLabel(revision, today)?.let { Pill(it, JColors.Rose50, JColors.Rose700) }
+                        Pill("${model.stepLabel} · ${model.phaseLabel}", phaseBackground, phaseForeground, style = MaterialTheme.typography.titleMedium)
+                        RevisionSession.lateLabel(revision, today)?.let { Pill(it, JColors.Rose50, JColors.Rose700, style = MaterialTheme.typography.titleMedium) }
                     }
                     Spacer(Modifier.height(JSpacing.s))
                     Text(course.title, style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })

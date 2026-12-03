@@ -151,4 +151,16 @@ object ColorWheel {
 
     /** Couleur trop claire sur fond blanc (< 3:1) : la pastille garde la couleur brute mais reçoit un contour neutre. */
     fun needsOutline(hex: String): Boolean = (contrast(hex, "#FFFFFF") ?: 1.0) < 3
+
+    /** Mélange linéaire (0 = [from], 1 = [to]) ; un code illisible donne le gris neutre. */
+    fun mix(from: String, to: String, amount: Double): String {
+        val neutral = RGB(0x94, 0xA3, 0xB8)
+        val a = rgb(from) ?: neutral
+        val b = rgb(to) ?: neutral
+        fun channel(x: Int, y: Int) = Math.round(x + (y - x) * amount).toInt().toString(16).uppercase().padStart(2, '0')
+        return "#" + channel(a.r, b.r) + channel(a.g, b.g) + channel(a.b, b.b)
+    }
+
+    /** Liseré d’une seule teinte : la couleur de la matière, foncée par pas de 5 % jusqu’à 3:1 sur blanc si elle est trop claire. */
+    fun stripe(hex: String): String = (0..20).map { mix(hex, "#0F172A", it * 0.05) }.first { !needsOutline(it) }
 }
