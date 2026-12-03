@@ -40,7 +40,7 @@ final class AppModel {
     }
     /// Incrémenté quand la dernière séance du programme est validée (feu d'artifice).
     private(set) var celebration = 0
-    /// Incrémenté pour une séance validée avec au moins 75/100 (petite gerbe, comme le web).
+    /// Incrémenté pour une séance validée nettement au-dessus du niveau attendu (petite gerbe).
     private(set) var confetti = 0
     var toast: Toast?
     /// Feuille ouverte (une seule à la fois) : autoévaluation, détail de séance, fiche de cours, création de cours.

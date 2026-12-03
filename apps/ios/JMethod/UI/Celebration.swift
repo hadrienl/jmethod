@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// Feu d'artifice natif (Canvas + TimelineView) quand la dernière séance du soir est validée,
-/// et petite gerbe pour une séance validée à 75/100 ou plus. Rien n'est animé si « Réduire les animations » est actif.
+/// et petite gerbe pour une séance validée nettement au-dessus du niveau attendu. Rien n'est animé si « Réduire les animations » est actif.
 struct CelebrationLayer: View {
     let celebration: Int
     let confetti: Int

@@ -119,12 +119,14 @@ private fun toneColors(tone: ScorePreview.Tone): Pair<Color, Color> = when (tone
 
 /** Curseur 0–100 par pas de 1, sans note (`null`) tant que l’élève n’a pas choisi. */
 @Composable
-private fun ScoreSlider(score: Int?, expected: Int, onChange: (Int) -> Unit, description: String) {
+internal fun ScoreSlider(current: () -> Int?, expected: Int, onChange: (Int) -> Unit, description: String) {
+    val score = current()
     Slider(
         value = (score ?: SCORE_MIN).toFloat(),
         onValueChange = { onChange(((it / SCORE_STEP).roundToInt() * SCORE_STEP).coerceIn(SCORE_MIN, SCORE_MAX)) },
         // Toucher l’extrémité gauche ne change pas la valeur (0) : c’est pourtant un choix.
-        onValueChangeFinished = { if (score == null) onChange(SCORE_MIN) },
+        // Relu ici : un toucher et un lecteur d’écran changent la valeur et terminent le geste sans recomposition entre les deux.
+        onValueChangeFinished = { if (current() == null) onChange(SCORE_MIN) },
         valueRange = SCORE_MIN.toFloat()..SCORE_MAX.toFloat(),
         colors = SliderDefaults.colors(
             thumbColor = if (score == null) JColors.Slate500 else JColors.Violet700, activeTrackColor = JColors.Violet700, inactiveTrackColor = JColors.Violet100,
@@ -216,7 +218,7 @@ private fun ScorePage(
                     Text(score?.toString() ?: "—", style = MaterialTheme.typography.displayMedium.tabular(), fontWeight = FontWeight.Black, color = preview?.let { bandColor(it.scoreBand) } ?: JColors.Slate500)
                     Text(" / 100", style = MaterialTheme.typography.titleMedium, color = JColors.Slate500, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
                 }
-                ScoreSlider(score, expected, { presentation.score = it }, "Ton niveau de mémorisation sur 100")
+                ScoreSlider({ presentation.score }, expected, { presentation.score = it }, "Ton niveau de mémorisation sur 100")
                 // Cinq repères sur une ligne ; avec un grand texte, trois puis deux pour ne jamais couper un mot.
                 val perRow = if (LocalDensity.current.fontScale > 1.15f) 3 else SCORE_PRESETS.size
                 FlowRow(
