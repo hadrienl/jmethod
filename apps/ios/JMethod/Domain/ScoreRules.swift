@@ -11,27 +11,32 @@ struct ScorePreview: Equatable, Sendable {
     var band: Band
     var confettiOnSubmit: Bool
 
-    init(score: Int, sensitivity: Double, emergencyThreshold: Double) {
-        let factor = 1 + (Double(score) - 50) / 50 * sensitivity
-        if Double(score) < emergencyThreshold {
+    /// Couleurs et effets selon l’écart au niveau attendu ; à 50, seuils d’origine du web (30, 50, 75, 85).
+    init(score: Int, sensitivity: Double, emergencyThreshold: Double, expected: Int = ExpectedLevel.neutral) {
+        let factor = 1 + (Double(score) - Double(expected)) / 50 * sensitivity
+        let smallChange = jsRound(abs(factor - 1) * 100) == 0
+        if ExpectedLevel.needsCatchUp(score: score, expected: expected, threshold: emergencyThreshold) {
             tone = .emergency
             title = "Rattrapage nécessaire"
             description = "Oubli important : une session de rattrapage immédiate sera programmée pour demain (J+1)."
-        } else if score < 50 {
+        } else if score < expected {
             tone = .shortened
             title = "Révision rapprochée"
-            description = "Difficultés constatées : les prochaines révisions seront rapprochées de -\(jsRound((1 - factor) * 100))%."
-        } else if score > 50 {
+            description = smallChange ? "Un peu sous le niveau attendu : les prochaines révisions pourront être légèrement rapprochées selon l’arrondi en jours."
+                : "Difficultés constatées : les prochaines révisions seront rapprochées de -\(jsRound((1 - factor) * 100))%."
+        } else if score > expected {
             tone = .expanded
             title = "Révision espacée"
-            description = "Très bonne maîtrise : les prochaines révisions seront espacées de +\(jsRound((factor - 1) * 100))%."
+            description = smallChange ? "Un peu au-dessus du niveau attendu : les prochaines révisions pourront être légèrement espacées selon l’arrondi en jours."
+                : "Très bonne maîtrise : les prochaines révisions seront espacées de +\(jsRound((factor - 1) * 100))%."
         } else {
             tone = .exact
             title = "On garde le même rythme"
             description = "Tu retrouves les idées principales. Ta prochaine séance garde le même espacement."
         }
-        band = score < 30 ? .rose : score < 50 ? .amber : score == 50 ? .sky : score < 85 ? .emerald : .indigo
-        confettiOnSubmit = score >= 75
+        band = score < expected - 20 ? .rose : score < expected ? .amber : score == expected ? .sky
+            : 10 * score < 3 * expected + 700 ? .emerald : .indigo
+        confettiOnSubmit = 2 * score >= expected + 100
     }
 }
 
@@ -55,12 +60,16 @@ enum ScoreSubmission {
         var explanation: AdaptiveAlgorithm.Explanation?
     }
 
-    static func submit(revisions: [Revision], courses: [Course], settings: AppSettings, revisionId: String, score: Int, now: Date, programmes: [RevisionProgramme] = []) throws -> Outcome {
+    static func submit(revisions: [Revision], courses: [Course], settings: AppSettings, revisionId: String, score: Int?, now: Date, programmes: [RevisionProgramme] = []) throws -> Outcome {
         let today = SchoolDay.today(now: now)
         guard let target = revisions.first(where: { $0.id == revisionId }), target.status != .completed else {
             return Outcome(today: today, preparationDate: nil, ignored: true, revisions: revisions, celebrate: false, toast: nil, explanation: nil)
         }
-        guard (0...100).contains(score) else { throw RevisionProgrammes.Failure(message: "Le score doit être compris entre 0 et 100.") }
+        // J0 se valide sans note ; les autres séances en exigent une.
+        let graded = ExpectedLevel.of(target) != nil
+        guard !graded || score != nil else { throw RevisionProgrammes.Failure(message: "Choisis une note pour valider cette séance.") }
+        let grade = graded ? score : nil
+        guard grade.map({ (0...100).contains($0) }) ?? true else { throw RevisionProgrammes.Failure(message: "Le score doit être compris entre 0 et 100.") }
         let before = EveningProgramme(revisions: revisions, courses: courses, today: today)
         func sameProgramme(_ revision: Revision) -> Bool {
             if let id = target.programmeId { return revision.programmeId == id }
@@ -74,15 +83,15 @@ enum ScoreSubmission {
         if let currentProgramme, !currentProgramme.adaptiveEnabled || currentProgramme.needsReview {
             let changed = revisions.filter(sameProgramme).map { revision -> Revision in
                 guard revision.id == revisionId else { return revision }
-                var value = revision; value.status = .completed; value.completedDate = today; value.score = score
+                var value = revision; value.status = .completed; value.completedDate = today; value.score = grade
                 return value
             }
-            result = AdaptiveAlgorithm.Result(updatedRevisions: changed, explanation: .init(score: score, factor: 1,
+            result = AdaptiveAlgorithm.Result(updatedRevisions: changed, explanation: .init(score: grade, factor: 1,
                 message: "Séance validée. Les dates des prochaines séances sont conservées.", actionType: .exact,
                 nextDate: changed.first { $0.status != .completed }?.scheduledDate))
         } else {
             result = try AdaptiveAlgorithm.applyReview(
-                courseRevisions: revisions.filter(sameProgramme), revisionId: revisionId, score: score,
+                courseRevisions: revisions.filter(sameProgramme), revisionId: revisionId, score: grade,
                 settings: programmeSettings, actualCompletionDate: today, schedulingReferenceDate: before.preparationDate, now: now)
         }
         let updated = revisions.filter { !sameProgramme($0) } + result.updatedRevisions
@@ -94,7 +103,7 @@ enum ScoreSubmission {
             ignored: false,
             revisions: updated,
             celebrate: !before.due.isEmpty && after.due.isEmpty,
-            toast: Toast(title: emergency ? "Rattrapage programmé" : "Révision validée (\(score)/100)", message: result.explanation.message, kind: emergency ? .warning : .success),
+            toast: Toast(title: emergency ? "Rattrapage programmé" : grade.map { "Révision validée (\($0)/100)" } ?? "Séance J0 validée", message: result.explanation.message, kind: emergency ? .warning : .success),
             explanation: result.explanation
         )
     }

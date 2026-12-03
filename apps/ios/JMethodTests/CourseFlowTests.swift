@@ -117,17 +117,17 @@ final class CourseFlowTests: XCTestCase {
         XCTAssertTrue(app.document.courses.isEmpty)
     }
 
-    func testValidatingFromPlanningUsesEveningReference() async throws {
+    func testValidatingFirstSessionFromPlanningKeepsDates() async throws {
         let document = try Fixture.document(today: "2026-11-17")
         let (app, _, _) = try await model(at: "2026-11-17T19:00:00Z", document: document)
         let screen = PlanningScreen(mode: .day, date: "2026-11-17", today: app.today, courses: app.document.courses,
                                     revisions: app.document.revisions, subjects: app.document.subjects, pronoteEvents: app.document.pronoteEvents)
         let tile = try XCTUnwrap(screen.days.first?.tiles.first { $0.revision.id == "course-test-2-rev-0" })
         XCTAssertFalse(tile.done)
-        let explanation = try XCTUnwrap(app.validate(revisionId: tile.revision.id, score: 50))
-        XCTAssertEqual(explanation.nextDate, "2026-11-19", "replanifié depuis le jour préparé (18), comme Aujourd'hui")
+        let explanation = try XCTUnwrap(app.validate(revisionId: tile.revision.id, score: nil))
+        XCTAssertEqual(explanation.nextDate, "2026-11-18", "J0 ne déplace aucune date, comme Aujourd'hui")
         let done = try XCTUnwrap(RevisionDetail(revisionId: tile.revision.id, revisions: app.document.revisions, courses: app.document.courses, subjects: app.document.subjects))
-        XCTAssertEqual(done.completedLine, "Séance terminée le 17/11/2026 · 50/100")
+        XCTAssertEqual(done.completedLine, "Séance terminée le 17/11/2026")
         XCTAssertFalse(done.canValidate)
     }
 }

@@ -51,7 +51,7 @@ class CelebrationState {
         requests.tryEmit(origins.mapIndexed { index, (x, y) -> index * 400L to Burst(x, y, 75, 360f, 90f, 32f, 0.65f, 140, colors) })
     }
 
-    /** Petite gerbe après une autoévaluation de 75 ou plus (`ScoreModal`). */
+    /** Petite gerbe après une autoévaluation nettement au-dessus du niveau attendu. */
     fun confetti() {
         val colors = listOf(0xFF38BDF8, 0xFF10B981, 0xFFF59E0B, 0xFF8B5CF6).map { Color(it) }
         requests.tryEmit(listOf(0L to Burst(0.5f, 0.7f, 50, 60f, 90f, 45f, 1f, 200, colors)))

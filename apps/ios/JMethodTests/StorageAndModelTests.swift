@@ -218,16 +218,16 @@ final class AppModelTests: XCTestCase {
         XCTAssertEqual(model.programme.preparationDate, "2026-11-19")
     }
 
-    func testValidationReschedulesFromPreparedDayAndPersists() async throws {
+    func testFirstSessionValidationKeepsDatesAndPersists() async throws {
         let (model, _, url) = try await loadedModel(at: "2026-11-17T19:00:00Z", today: "2026-11-17")
         // J0 du cours du jour (17) : sa date cible est passée, il est dû ce soir.
         let target = try XCTUnwrap(model.programme.due.first { $0.id == "course-test-2-rev-0" })
-        let explanation = try XCTUnwrap(model.validate(revisionId: target.id, score: 50))
-        XCTAssertEqual(explanation.nextDate, "2026-11-19", "J1 posé depuis le jour préparé (18)")
+        let explanation = try XCTUnwrap(model.validate(revisionId: target.id, score: nil))
+        XCTAssertEqual(explanation.nextDate, "2026-11-18", "J0 ne déplace aucune date")
         let done = try XCTUnwrap(model.document.revisions.first { $0.id == target.id })
         XCTAssertEqual(done.completedDate, "2026-11-17", "historique à la date réelle")
-        XCTAssertEqual(done.score, 50)
-        XCTAssertEqual(model.toast?.title, "Révision validée (50/100)")
+        XCTAssertNil(done.score, "J0 se valide sans note")
+        XCTAssertEqual(model.toast?.title, "Séance J0 validée")
         XCTAssertNil(model.validate(revisionId: target.id, score: 80), "une séance terminée n'est pas revalidée")
         let saved = try await waitForSaved(url) { $0.revisions.first { $0.id == target.id }?.status == .completed }
         XCTAssertEqual(saved?.revisions.first { $0.id == target.id }?.status, .completed)
@@ -245,7 +245,8 @@ final class AppModelTests: XCTestCase {
         if model.toast != nil || model.confetti != 0 || model.celebration != 0 { problems.append("retour visuel par-dessus le résultat") }
         if result.remaining != model.programme.due.count { problems.append("restantes \(result.remaining)") }
         if result.warning || result.title != "Révision validée (90/100)" { problems.append("titre \(result.title)") }
-        let low = try XCTUnwrap(model.submitScore(revisionId: try XCTUnwrap(result.next).id, score: 5, showsResult: true))
+        let graded = try XCTUnwrap(model.programme.due.first { ExpectedLevel.of($0) != nil })
+        let low = try XCTUnwrap(model.submitScore(revisionId: graded.id, score: 5, showsResult: true))
         if !low.warning || low.title != "Rattrapage programmé" { problems.append("rattrapage \(low.title)") }
         if AppModel.remainingLabel(2) != "Encore 2 séances au programme ce soir." || AppModel.remainingLabel(1) != "Encore 1 séance au programme ce soir."
             || AppModel.remainingLabel(0) != nil { problems.append("libellé des séances restantes") }

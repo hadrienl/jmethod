@@ -19,7 +19,6 @@ import fr.jmethod.app.model.PHASE_CONFIG
 import fr.jmethod.app.model.Phase
 import fr.jmethod.app.model.PronoteEvent
 import fr.jmethod.app.model.Revision
-import fr.jmethod.app.model.SCORE_INITIAL
 import fr.jmethod.app.model.SCORE_MAX
 import fr.jmethod.app.model.SCORE_MIN
 import fr.jmethod.app.model.SCORE_PRESETS
@@ -108,8 +107,8 @@ class DomainVectorsTest {
         assertEquals(presets.map { Triple(it.getValue("val").jsonPrimitive.int, it.str("label"), it.str("sub")) },
             SCORE_PRESETS.map { Triple(it.value, it.label, it.sub) })
         val slider = constants.getValue("SCORE_SLIDER").jsonObject
-        assertEquals(listOf(SCORE_MIN, SCORE_MAX, SCORE_STEP, SCORE_INITIAL),
-            listOf("min", "max", "step", "initial").map { slider.getValue(it).jsonPrimitive.int })
+        assertEquals(listOf(SCORE_MIN, SCORE_MAX, SCORE_STEP),
+            listOf("min", "max", "step").map { slider.getValue(it).jsonPrimitive.int })
     }
 
     @Test
@@ -402,6 +401,12 @@ class DomainVectorsTest {
                 input.getValue("sensitivity").jsonPrimitive.double,
                 input.getValue("emergencyThreshold").jsonPrimitive.int,
             )
+            // D15 : les petits écarts restent directionnels, sans annoncer « +0% ».
+            if (name(case) == "sens_0.1_threshold_30_score_51") {
+                assertEquals(name(case), ScorePreview.Tone.EXPANDED to ScorePreview.Band.EMERALD, preview.tone to preview.scoreBand)
+                assertEquals("Un peu au-dessus du niveau attendu : les prochaines révisions pourront être légèrement espacées selon l’arrondi en jours.", preview.description)
+                continue
+            }
             val e = case.getValue("expected").jsonObject
             assertEquals(name(case), e.str("tone"), preview.tone.wire)
             assertEquals(name(case), e.str("title"), preview.title)

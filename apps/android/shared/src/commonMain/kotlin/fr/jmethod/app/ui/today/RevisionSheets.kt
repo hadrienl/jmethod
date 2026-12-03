@@ -30,6 +30,10 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import fr.jmethod.app.ui.components.AdaptiveSheet
 import fr.jmethod.app.ui.components.ScrollbarBox
 import androidx.compose.material3.OutlinedButton
@@ -39,7 +43,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.listSaver
@@ -69,11 +72,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.HorizontalDivider
+import fr.jmethod.app.domain.ExpectedLevel
 import fr.jmethod.app.domain.ScorePreview
 import fr.jmethod.app.model.AppSettings
 import fr.jmethod.app.model.Course
 import fr.jmethod.app.model.Revision
-import fr.jmethod.app.model.SCORE_INITIAL
 import fr.jmethod.app.model.SCORE_MAX
 import fr.jmethod.app.model.SCORE_MIN
 import fr.jmethod.app.model.SCORE_PRESETS
@@ -114,23 +117,41 @@ private fun toneColors(tone: ScorePreview.Tone): Pair<Color, Color> = when (tone
     ScorePreview.Tone.EXACT -> JColors.Sky50 to JColors.Sky700
 }
 
-/** Curseur 0–100 par pas de 5 (20 intervalles). */
+/** Curseur 0–100 par pas de 1, sans note (`null`) tant que l’élève n’a pas choisi. */
 @Composable
-private fun ScoreSlider(score: Int, onChange: (Int) -> Unit, description: String) {
+internal fun ScoreSlider(current: () -> Int?, expected: Int, onChange: (Int) -> Unit, description: String) {
+    val score = current()
     Slider(
-        value = score.toFloat(),
+        value = (score ?: SCORE_MIN).toFloat(),
         onValueChange = { onChange(((it / SCORE_STEP).roundToInt() * SCORE_STEP).coerceIn(SCORE_MIN, SCORE_MAX)) },
+        // Toucher l’extrémité gauche ne change pas la valeur (0) : c’est pourtant un choix.
+        // Relu ici : un toucher et un lecteur d’écran changent la valeur et terminent le geste sans recomposition entre les deux.
+        onValueChangeFinished = { if (current() == null) onChange(SCORE_MIN) },
         valueRange = SCORE_MIN.toFloat()..SCORE_MAX.toFloat(),
-        steps = (SCORE_MAX - SCORE_MIN) / SCORE_STEP - 1,
         colors = SliderDefaults.colors(
-            thumbColor = JColors.Violet700, activeTrackColor = JColors.Violet700, inactiveTrackColor = JColors.Violet100,
+            thumbColor = if (score == null) JColors.Slate500 else JColors.Violet700, activeTrackColor = JColors.Violet700, inactiveTrackColor = JColors.Violet100,
             activeTickColor = Color.Transparent, inactiveTickColor = Color.Transparent,
         ),
         modifier = Modifier.fillMaxWidth().semantics {
             contentDescription = description
-            stateDescription = "$score sur 100"
+            stateDescription = "${score?.let { "$it sur 100" } ?: "Aucune note choisie"}, niveau attendu $expected sur 100"
+        }.drawWithContent {
+            drawContent()
+            // Repère du niveau attendu, visible quelle que soit la position du curseur.
+            val x = size.width * expected / SCORE_MAX
+            drawLine(JColors.Slate700, Offset(x, size.height * 0.2f), Offset(x, size.height * 0.8f), strokeWidth = 2.dp.toPx())
         },
     )
+    Text(
+        "Attendu : $expected", style = MaterialTheme.typography.labelMedium.tabular(), color = JColors.Slate700,
+        // Centré sous le trait, sans déborder.
+        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {}.layout { measurable, constraints ->
+            val label = measurable.measure(constraints.copy(minWidth = 0))
+            val x = constraints.maxWidth * expected / SCORE_MAX - label.width / 2
+            layout(constraints.maxWidth, label.height) { label.placeRelative(x.coerceIn(0, maxOf(0, constraints.maxWidth - label.width)), 0) }
+        },
+    )
+    Spacer(Modifier.height(JSpacing.s))
 }
 
 @Composable
@@ -169,12 +190,13 @@ private fun ScorePage(
     submitting: Boolean,
     onBack: () -> Unit,
     onClose: () -> Unit,
-    onSubmit: (Int) -> Unit,
+    onSubmit: (Int?) -> Unit,
     referenceLine: String,
     presentation: SessionPagePresentation,
 ) {
     val score = presentation.score
-    val preview = ScorePreview.of(score, settings.sensitivity, settings.emergencyThreshold)
+    val expected = ExpectedLevel.of(revision)
+    val preview = if (score == null || expected == null) null else ScorePreview.of(score, settings.sensitivity, settings.emergencyThreshold, expected)
     Column(
         Modifier.verticalScroll(presentation.scroll).padding(horizontal = JSpacing.xl).padding(bottom = JSpacing.xl).navigationBarsPadding(),
     ) {
@@ -183,59 +205,61 @@ private fun ScorePage(
             course.chapter, "Fermer la fiche", onClose,
         )
         Spacer(Modifier.height(JSpacing.xl))
-        Text("De quoi te souviens-tu sans regarder ton cours ?", style = MaterialTheme.typography.titleMedium)
-        Text(if (settings.adaptiveEnabled) "Avec 50/100 on garde ton rythme actuel." else "Mode fixe : ton score ne modifie pas les prochaines dates.", style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
-        Spacer(Modifier.height(16.dp))
-        Column(
-            Modifier.fillMaxWidth().clip(JShapes.inner).background(JColors.Slate50)
-                .border(1.dp, JColors.Slate200, JShapes.inner).padding(JSpacing.l),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            Row(verticalAlignment = Alignment.Bottom) {
-                Text("$score", style = MaterialTheme.typography.displayMedium.tabular(), fontWeight = FontWeight.Black, color = bandColor(preview.scoreBand))
-                Text(" / 100", style = MaterialTheme.typography.titleMedium, color = JColors.Slate500, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
-            }
-            ScoreSlider(score, { presentation.score = it }, "Ton niveau de mémorisation sur 100")
-            // Cinq repères sur une ligne ; avec un grand texte, trois puis deux pour ne jamais couper un mot.
-            val perRow = if (LocalDensity.current.fontScale > 1.15f) 3 else SCORE_PRESETS.size
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(JSpacing.xs),
-                verticalArrangement = Arrangement.spacedBy(JSpacing.xs),
-                maxItemsInEachRow = perRow,
-                modifier = Modifier.fillMaxWidth(),
+        Text(if (expected == null) "Pas de note à J0" else "De quoi te souviens-tu sans regarder ton cours ?", style = MaterialTheme.typography.titleMedium)
+        Text(ExpectedLevel.hint(revision, settings.adaptiveEnabled), style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+        if (expected != null) {
+            Spacer(Modifier.height(16.dp))
+            Column(
+                Modifier.fillMaxWidth().clip(JShapes.inner).background(JColors.Slate50)
+                    .border(1.dp, JColors.Slate200, JShapes.inner).padding(JSpacing.l),
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                SCORE_PRESETS.forEach { preset ->
-                    val selected = score == preset.value
-                    Column(
-                        Modifier.weight(1f).heightIn(min = 56.dp).clip(JShapes.badge)
-                            .background(if (selected) JColors.Violet100 else Color.White)
-                            .border(if (selected) 2.dp else 1.dp, if (selected) JColors.Violet700 else JColors.Slate200, JShapes.badge)
-                            .clickable(role = Role.RadioButton) { presentation.score = preset.value }
-                            .semantics { this.selected = selected }
-                            .padding(horizontal = JSpacing.xs, vertical = JSpacing.s),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
-                    ) {
-                        Text(preset.label, style = MaterialTheme.typography.labelLarge.tabular(), fontWeight = FontWeight.Bold,
-                            color = if (selected) JColors.Violet900 else JColors.Slate900)
-                        Text(
-                            preset.sub, style = MaterialTheme.typography.labelSmall, color = if (selected) JColors.Violet800 else JColors.Slate600,
-                            textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
-                            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = 0.5.sp),
-                        )
+                Row(verticalAlignment = Alignment.Bottom) {
+                    Text(score?.toString() ?: "—", style = MaterialTheme.typography.displayMedium.tabular(), fontWeight = FontWeight.Black, color = preview?.let { bandColor(it.scoreBand) } ?: JColors.Slate500)
+                    Text(" / 100", style = MaterialTheme.typography.titleMedium, color = JColors.Slate500, fontWeight = FontWeight.Bold, modifier = Modifier.padding(bottom = 8.dp))
+                }
+                ScoreSlider({ presentation.score }, expected, { presentation.score = it }, "Ton niveau de mémorisation sur 100")
+                // Cinq repères sur une ligne ; avec un grand texte, trois puis deux pour ne jamais couper un mot.
+                val perRow = if (LocalDensity.current.fontScale > 1.15f) 3 else SCORE_PRESETS.size
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(JSpacing.xs),
+                    verticalArrangement = Arrangement.spacedBy(JSpacing.xs),
+                    maxItemsInEachRow = perRow,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    SCORE_PRESETS.forEach { preset ->
+                        val selected = score == preset.value
+                        Column(
+                            Modifier.weight(1f).heightIn(min = 56.dp).clip(JShapes.badge)
+                                .background(if (selected) JColors.Violet100 else Color.White)
+                                .border(if (selected) 2.dp else 1.dp, if (selected) JColors.Violet700 else JColors.Slate200, JShapes.badge)
+                                .clickable(role = Role.RadioButton) { presentation.score = preset.value }
+                                .semantics { this.selected = selected }
+                                .padding(horizontal = JSpacing.xs, vertical = JSpacing.s),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center,
+                        ) {
+                            Text(preset.label, style = MaterialTheme.typography.labelLarge.tabular(), fontWeight = FontWeight.Bold,
+                                color = if (selected) JColors.Violet900 else JColors.Slate900)
+                            Text(
+                                preset.sub, style = MaterialTheme.typography.labelSmall, color = if (selected) JColors.Violet800 else JColors.Slate600,
+                                textAlign = TextAlign.Center, maxLines = 1, softWrap = false,
+                                autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = MaterialTheme.typography.labelSmall.fontSize, stepSize = 0.5.sp),
+                            )
+                        }
                     }
                 }
             }
-        }
-        Spacer(Modifier.height(JSpacing.l))
-        val (background, foreground) = toneColors(preview.tone)
-        Column(
-            Modifier.fillMaxWidth().clip(JShapes.inner).background(background).padding(JSpacing.l)
-                .semantics(mergeDescendants = true) {},
-        ) {
-            Text(if (settings.adaptiveEnabled) preview.title else "Dates conservées", color = foreground, style = MaterialTheme.typography.titleSmall)
-            Spacer(Modifier.height(4.dp))
-            Text(if (settings.adaptiveEnabled) preview.description else "La séance sera validée avec ce score, sans déplacer les suivantes ni ajouter de rattrapage.", color = foreground, style = MaterialTheme.typography.bodySmall)
+            Spacer(Modifier.height(JSpacing.l))
+            val (background, foreground) = preview?.let { toneColors(it.tone) } ?: (JColors.Slate50 to JColors.Slate700)
+            Column(
+                Modifier.fillMaxWidth().clip(JShapes.inner).background(background).padding(JSpacing.l)
+                    .semantics(mergeDescendants = true) {},
+            ) {
+                Text(if (preview == null) "Choisis ta note" else if (settings.adaptiveEnabled) preview.title else "Dates conservées", color = foreground, style = MaterialTheme.typography.titleSmall)
+                Spacer(Modifier.height(4.dp))
+                Text(if (preview == null) "Place le curseur sur ce dont tu te souvenais avant de relire." else if (settings.adaptiveEnabled) preview.description else "La séance sera validée avec ce score, sans déplacer les suivantes ni ajouter de rattrapage.", color = foreground, style = MaterialTheme.typography.bodySmall)
+            }
         }
         Spacer(Modifier.height(JSpacing.xl))
         Row(horizontalArrangement = Arrangement.End, modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -243,27 +267,28 @@ private fun ScorePage(
             Spacer(Modifier.width(JSpacing.m))
             Button(
                 onClick = { onSubmit(score) },
-                enabled = !submitting,
+                enabled = !submitting && (score != null || expected == null),
                 shape = JShapes.control,
                 modifier = Modifier.heightIn(min = 48.dp),
             ) {
                 Icon(Icons.Filled.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
-                Text("Valider la révision", fontWeight = FontWeight.SemiBold)
+                Text(if (expected == null) "Valider la séance" else "Valider la révision", fontWeight = FontWeight.SemiBold)
             }
         }
     }
 }
 
-internal class SessionPagePresentation(initialScore: Int = SCORE_INITIAL, historyExpanded: Boolean = false, scrollOffset: Int = 0) {
-    var score by mutableIntStateOf(initialScore)
+internal class SessionPagePresentation(initialScore: Int? = null, historyExpanded: Boolean = false, scrollOffset: Int = 0) {
+    /** `null` : aucune note choisie. */
+    var score by mutableStateOf(initialScore)
     var historyOpen by mutableStateOf(historyExpanded)
     val scroll = ScrollState(scrollOffset)
 
     companion object {
         val Saver = listSaver<SessionPagePresentation, Any>(
-            save = { listOf(it.score, it.historyOpen, it.scroll.value) },
-            restore = { SessionPagePresentation(it[0] as Int, it[1] as Boolean, it[2] as Int) },
+            save = { listOf(it.score ?: -1, it.historyOpen, it.scroll.value) },
+            restore = { SessionPagePresentation((it[0] as Int).takeIf { score -> score >= 0 }, it[1] as Boolean, it[2] as Int) },
         )
     }
 }
@@ -297,7 +322,7 @@ internal fun SessionSheet(
     onDownloadAttachment: (NotebookAttachment) -> Unit,
     onLink: (String) -> Unit,
     onPage: (SessionPage) -> Unit,
-    onSubmit: (Int) -> Unit,
+    onSubmit: (Int?) -> Unit,
     onNext: (String) -> Unit,
     onBackToToday: () -> Unit,
     onDismiss: () -> Unit,

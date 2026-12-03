@@ -58,7 +58,7 @@ struct StatsScreen: Equatable {
                 rate: subjectRevisions.isEmpty ? 0 : jsRound(Double(done) / Double(subjectRevisions.count) * 100),
                 avgScore: average,
                 line: "(\(subjectCourses) cours • \(done)/\(subjectRevisions.count) J)",
-                averageTone: average.map { $0 >= 50 ? .good : .weak }
+                averageTone: Self.averageGap(subjectRevisions).map { $0 >= 0 ? .good : .weak }
             )
         }
         let flame = RevisionStreak.summary(streakState, date: today)
@@ -67,18 +67,28 @@ struct StatsScreen: Equatable {
         completionLine = "\(completed) sur \(revisions.count) faites"
         overallAvgScore = overall
         overallAvgLabel = overall.map(String.init) ?? "—"
-        balanceLabel = switch overall {
+        balanceLabel = switch Self.averageGap(revisions) {
         case nil: "Pas encore de note"
-        case let value? where value >= 50: "Au-dessus de l’équilibre"
-        default: "Sous l’équilibre"
+        case let value? where value >= 0: "Au niveau attendu"
+        default: "Sous le niveau attendu"
         }
         streakDays = streak
         streakLabel = "\(streak)"
         streakLine = "\(flame.title) · Record : \(RevisionStreak.days(flame.record))"
         coursesCount = courses.count
         subjectsLine = "Sur \(rows.count) matière\(rows.count > 1 ? "s" : "")"
-        weakSubjects = rows.filter { ($0.avgScore ?? 100) < 50 }
+        weakSubjects = rows.filter { $0.averageTone == .weak }
         self.subjects = rows
+    }
+
+    /// Écart moyen arrondi au niveau attendu (D15), même règle d’arrondi que la moyenne.
+    /// Une ancienne note de J0 garde le point neutre de l’époque.
+    static func averageGap(_ revisions: [Revision]) -> Int? {
+        let gaps = revisions.filter { $0.status == .completed }.compactMap { revision in
+            revision.score.map { $0 - (ExpectedLevel.of(revision) ?? ExpectedLevel.neutral) }
+        }
+        guard !gaps.isEmpty else { return nil }
+        return jsRound(Double(gaps.reduce(0, +)) / Double(gaps.count))
     }
 
     /// D5 : moyenne arrondie des séances terminées notées, nil s'il n'y en a aucune.

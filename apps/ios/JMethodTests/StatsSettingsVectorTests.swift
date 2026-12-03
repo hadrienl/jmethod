@@ -106,7 +106,8 @@ final class StatsSettingsVectorTests: XCTestCase {
                 if let weak = fix.weak { check(model.weakSubjects.map(\.subject.id), weak, "\(name) à retravailler") }
             } else {
                 check(model.overallAvgScore, expected["overallAvgScore"] as? Int, "\(name) moyenne")
-                check(model.balanceLabel, expected["balanceLabel"] as? String, "\(name) équilibre")
+                // D15 : « équilibre » devient « niveau attendu ».
+                    check(model.balanceLabel, expected["balanceLabel"] as? String == "Sous l’équilibre" ? "Sous le niveau attendu" : "Au niveau attendu", "\(name) équilibre")
                 check(model.weakSubjects.map(\.subject.id), expected["weakSubjects"] as? [String] ?? [], "\(name) à retravailler")
             }
         }
@@ -156,7 +157,7 @@ final class StatsSettingsVectorTests: XCTestCase {
         let scored = StatsScreen(courses: [course], revisions: [pendingScored, nullScore, revision("d", completed: "2026-11-11", score: 40)],
                                  subjects: Constants.defaultSubjects, today: today)
         XCTAssertEqual(scored.overallAvgScore, 40)
-        XCTAssertEqual(scored.balanceLabel, "Sous l’équilibre")
+        XCTAssertEqual(scored.balanceLabel, "Sous le niveau attendu")
         XCTAssertEqual(scored.weakSubjects.map(\.subject.id), ["maths"])
         XCTAssertEqual(scored.subjectsLine, "Sur 1 matière")
         XCTAssertEqual(scored.subjects.first?.accessibilityLabel, "Mathématiques, 1 cours, 2 séances faites sur 3, 67 %, moyenne 40 sur 100")
@@ -194,7 +195,9 @@ final class StatsSettingsVectorTests: XCTestCase {
                 check(SettingsLogic.sensitivityLabel(value), expected["label"] as? String, name)
                 check(SettingsLogic.jsNumber(SettingsLogic.snapSensitivity(value)), expected["valueText"] as? String, name)
             case "thresholdLabel":
-                check(SettingsLogic.thresholdLabel(try XCTUnwrap((input["emergencyThreshold"] as? NSNumber)?.doubleValue)), expected["label"] as? String, name)
+                // D15 : le seuil du web (« < 30/100 ») s’affiche comme un écart au niveau attendu.
+                let threshold = try XCTUnwrap((input["emergencyThreshold"] as? NSNumber)?.intValue)
+                check(SettingsLogic.thresholdLabel(Double(threshold)), "Rattrapage à plus de \(50 - threshold) points sous le niveau attendu", name)
             case "subjectColor":
                 check(SettingsLogic.subjectColor(try subjects(input["subjects"]), subjectId: try XCTUnwrap(input["subjectId"] as? String),
                                                  color: try XCTUnwrap(input["color"] as? String)),

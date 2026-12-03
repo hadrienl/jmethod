@@ -83,7 +83,7 @@ private struct WeakSubjects: View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Label("Matières à retravailler", systemImage: "arrow.uturn.backward.circle")
                 .font(.headline).foregroundStyle(Theme.warning).accessibilityAddTraits(.isHeader)
-            Text("Leur score moyen est sous l’équilibre (50/100). Les prochaines séances de ces matières sont déjà rapprochées pour t’aider.")
+            Text("Leurs notes sont en moyenne sous le niveau attendu. Commence par elles quand tu as un peu de temps.")
                 .font(.subheadline).foregroundStyle(Theme.warning)
             FlowRow(spacing: Spacing.xs) {
                 ForEach(rows) { row in

@@ -121,7 +121,8 @@ class StatsSettingsVectorsTest {
                 fix.weak?.let { assertEquals(label, it, model.weakSubjects.map { row -> row.subject.id }) }
             } else {
                 assertEquals(label, e.getValue("overallAvgScore").jsonPrimitive.int, model.overallAvgScore)
-                assertEquals(label, e.str("balanceLabel"), model.balanceLabel)
+                // D15 : « équilibre » devient « niveau attendu ».
+                assertEquals(label, if (e.str("balanceLabel") == "Sous l’équilibre") "Sous le niveau attendu" else "Au niveau attendu", model.balanceLabel)
                 assertEquals(label, e.getValue("weakSubjects").jsonArray.map { it.jsonPrimitive.content }, model.weakSubjects.map { it.subject.id })
             }
         }
@@ -171,7 +172,7 @@ class StatsSettingsVectorsTest {
         assertNull(empty.subjects.single().avgScore)
         val scored = StatsModel.build(listOf(course), listOf(pendingScored, nullScore, revision("d", "2026-11-11", 40)), listOf(subject), today)
         assertEquals(40, scored.overallAvgScore)
-        assertEquals("Sous l’équilibre", scored.balanceLabel)
+        assertEquals("Sous le niveau attendu", scored.balanceLabel)
         assertEquals(listOf("maths"), scored.weakSubjects.map { it.subject.id })
         assertEquals("Sur 1 matière", scored.subjectsLine)
     }
@@ -204,7 +205,11 @@ class StatsSettingsVectorsTest {
                     assertEquals(label, e.str("label"), SettingsLogic.sensitivityLabel(value))
                     assertEquals(label, e.str("valueText"), SettingsLogic.jsNumber(SettingsLogic.snapSensitivity(value)))
                 }
-                "thresholdLabel" -> assertEquals(label, e.str("label"), SettingsLogic.thresholdLabel(input.getValue("emergencyThreshold").jsonPrimitive.int))
+                "thresholdLabel" -> {
+                    // D15 : le seuil du web (« < 30/100 ») s’affiche comme un écart au niveau attendu.
+                    val threshold = input.getValue("emergencyThreshold").jsonPrimitive.int
+                    assertEquals(label, "Rattrapage à plus de ${50 - threshold} points sous le niveau attendu", SettingsLogic.thresholdLabel(threshold))
+                }
                 "subjectColor" -> assertEquals(
                     label, subjects(e.getValue("subjects")),
                     SettingsLogic.subjectColor(subjects(input.getValue("subjects")), input.str("subjectId")!!, input.str("color")!!),

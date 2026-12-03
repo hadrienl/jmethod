@@ -146,7 +146,7 @@ struct CourseDetail: Equatable {
                 state: done ? .completed : revision.status == .overdue ? .overdue : .pending,
                 plannedLine: "Prévu : \(FrenchDate.format(revision.scheduledDate, "dd MMM yyyy"))",
                 doneLine: revision.completedDate.map { "• Fait le \(FrenchDate.format($0, "dd/MM"))" },
-                right: done ? "\(revision.score.map(String.init) ?? "—")/100" : "Valider"
+                right: done ? (revision.ungraded ? "Faite" : "\(revision.score.map(String.init) ?? "—")/100") : "Valider"
             )
         }
         deleteConfirm = "Es-tu sûr de vouloir supprimer définitivement le cours \(course.displayReference) : \(course.title) ?"

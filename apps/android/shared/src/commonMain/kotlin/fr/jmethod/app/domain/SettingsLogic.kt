@@ -85,7 +85,7 @@ object SettingsLogic {
 
     fun sensitivityLabel(sensitivity: Double) = "Impact max : ±${jsRound(sensitivity * 100)}%"
 
-    fun thresholdLabel(threshold: Int) = "Seuil d'urgence (Rattrapage J+1) : < $threshold/100"
+    fun thresholdLabel(threshold: Int) = "Rattrapage à plus de ${ExpectedLevel.catchUpGap(threshold)} points sous le niveau attendu"
 
     /** Seule la couleur change ; l’ordre et les autres champs sont conservés. */
     fun subjectColor(subjects: List<Subject>, subjectId: String, color: String): List<Subject> =

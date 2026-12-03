@@ -31,7 +31,7 @@ class RevisionProgrammesTest {
             assertTrue(result.revisions.all { it.courseIds == listOf("c1", "c2") })
             assertEquals("C1 + C2", RevisionProgrammes.references(result.revisions.first(), result.courses))
             assertTrue(result.revisions.none { it.appliesTo("c3") })
-            assertEquals(9, result.revisions.size)
+            assertEquals(8, result.revisions.size)
         }
     }
     @Test fun snapshotsFixedModeAndEveningValidation() {
@@ -50,7 +50,9 @@ class RevisionProgrammesTest {
     }
     @Test fun reapplyRetainsHistoryAndEmergencyAndUsesNominalDays() {
         val started = RevisionProgrammes.start(document(), listOf("c1", "c2"), "2026-11-23", "p")
-        val outcome = score(started, started.revisions.first().id, 0)
+        // J0 ne se note pas : le rattrapage vient de J1.
+        val first = score(started, started.revisions.first().id)
+        val outcome = score(started.copy(revisions = first.revisions), first.revisions.first { it.stepLabel == "J1" }.id, 0)
         val doc = started.copy(revisions = outcome.revisions)
         val retained = doc.revisions.filter { it.status == RevisionStatus.COMPLETED || it.isEmergencySession == true }
         val rhythm = RevisionRhythm.DEFAULT.copy(revision = 2, steps = listOf(RhythmStep("zero",0,Phase.ENCODAGE), RhythmStep("three",3,Phase.ENCODAGE), RhythmStep("ten",10,Phase.CONSOLIDATION)))
@@ -60,8 +62,8 @@ class RevisionProgrammesTest {
         assertEquals(applied, RevisionProgrammes.reapply(applied, setOf("p"), rhythm))
         val emergency = applied.revisions.first { it.isEmergencySession == true }
         val scored = score(applied, emergency.id)
-        assertEquals("2026-11-26", scored.revisions.first { it.stepLabel == "J3" }.scheduledDate)
-        assertEquals("2026-12-03", scored.revisions.first { it.stepLabel == "J10" }.scheduledDate)
+        assertEquals("2026-11-25", scored.revisions.first { it.stepLabel == "J3" }.scheduledDate)
+        assertEquals("2026-12-02", scored.revisions.first { it.stepLabel == "J10" }.scheduledDate)
         assertTrue(scored.revisions.contains(retained.first { it.status == RevisionStatus.COMPLETED }))
     }
     @Test fun nextSessionPrioritizesRetainedEmergencyAfterRhythmReindexing() {
@@ -75,7 +77,7 @@ class RevisionProgrammesTest {
         val emergency = doc.revisions.first { it.isEmergencySession == true }
         val rhythm = RevisionRhythm.DEFAULT.copy(revision = 2, steps = RevisionRhythm.DEFAULT.steps.filter { it.offsetDays !in listOf(1,3) })
         val updated = RevisionProgrammes.reapply(doc, setOf("p"), rhythm)
-        assertTrue(updated.revisions.first { it.stepLabel == "J14" }.stepIndex < emergency.stepIndex)
+        assertTrue(updated.revisions.first { it.stepLabel == "J15" }.stepIndex < emergency.stepIndex)
         assertEquals(emergency.id, RevisionSession.nextOfCourse("c1", updated.revisions)?.id)
         assertEquals(emergency.id, RevisionSession.nextOfCourse("c2", updated.revisions)?.id)
     }

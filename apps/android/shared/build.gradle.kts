@@ -54,6 +54,8 @@ kotlin {
             dependencies {
                 implementation(libs.junit)
                 implementation(libs.org.json)
+                implementation(compose.desktop.currentOs)
+                implementation(compose.desktop.uiTestJUnit4)
             }
             resources.srcDir(sharedDir)
         }

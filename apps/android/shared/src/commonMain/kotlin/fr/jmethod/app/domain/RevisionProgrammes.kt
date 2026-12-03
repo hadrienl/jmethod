@@ -38,7 +38,7 @@ object RevisionProgrammes {
         }
     }
 
-    fun selectedRhythm(settings: AppSettings): RevisionRhythm = settings.rhythm ?: RevisionRhythm.DEFAULT
+    fun selectedRhythm(settings: AppSettings): RevisionRhythm = settings.rhythm?.takeUnless { it == RevisionRhythm.FORMER_DEFAULT } ?: RevisionRhythm.DEFAULT
 
     fun references(revision: Revision, courses: List<Course>): String = (revision.courseIds ?: listOf(revision.courseId))
         .mapNotNull { id -> courses.firstOrNull { it.id == id }?.displayReference }.joinToString(" + ")

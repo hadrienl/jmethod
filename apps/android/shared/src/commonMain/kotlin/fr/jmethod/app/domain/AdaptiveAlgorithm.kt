@@ -10,7 +10,7 @@ import java.time.LocalDate
 import java.time.ZoneId
 import kotlin.math.max
 
-/** Port à l’identique de `src/lib/adaptiveAlgorithm.ts` (vérifié par les vecteurs partagés). */
+/** Port de `src/lib/adaptiveAlgorithm.ts` (vérifié par les vecteurs partagés) ; point neutre selon le J (écart D15). */
 object AdaptiveAlgorithm {
 
     fun phaseForStep(stepIndex: Int): Phase = when {
@@ -38,7 +38,8 @@ object AdaptiveAlgorithm {
     enum class ActionType(val wire: String) { EMERGENCY("emergency"), SHORTENED("shortened"), EXACT("exact"), EXPANDED("expanded") }
 
     data class Explanation(
-        val score: Int,
+        /** `null` : séance sans note (J0). */
+        val score: Int?,
         val factor: Double,
         val message: String,
         val actionType: ActionType,
@@ -60,7 +61,7 @@ object AdaptiveAlgorithm {
     fun applyAdaptiveReview(
         allRevisionsForCourse: List<Revision>,
         revisionId: String,
-        score: Int,
+        score: Int?,
         settings: AppSettings,
         actualCompletionDate: String? = null,
         schedulingReferenceDate: String? = null,
@@ -73,15 +74,27 @@ object AdaptiveAlgorithm {
         val targetIndex = revisions.indexOfFirst { it.id == revisionId }
         require(targetIndex != -1) { "Revision $revisionId non trouvée" }
 
+        val expected = ExpectedLevel.of(revisions[targetIndex])
+        val grade = if (expected == null) null else requireNotNull(score) { "Choisis une note pour valider cette séance." }
         val currentRev = revisions[targetIndex].copy(
             completedDate = completionDate,
-            score = score,
+            score = grade,
             status = RevisionStatus.COMPLETED,
         )
         revisions[targetIndex] = currentRev
 
-        val normalizedDelta = (score - 50) / 50.0
-        val factor = 1 + normalizedDelta * settings.sensitivity
+        // J0 : aucune note, aucune date déplacée, même validé en retard.
+        if (grade == null || expected == null) {
+            val next = revisions.drop(targetIndex + 1).firstOrNull { it.status != RevisionStatus.COMPLETED }?.scheduledDate
+            val message = when {
+                next == null -> "Bravo ! Tu as validé le cycle complet de révisions de ce cours !"
+                next <= referenceDate -> "Séance J0 validée. La prochaine révision est déjà au programme."
+                else -> "Séance J0 validée. Prochaine révision ${FrenchDates.relativeDay(LocalDate.parse(next), now.atZone(zone).toLocalDate())}."
+            }
+            return Result(revisions, Explanation(null, 1.0, message, ActionType.EXACT, next))
+        }
+
+        val factor = 1 + ((grade - expected) / 50.0) * settings.sensitivity
 
         val nextPendingIndex = revisions.withIndex().indexOfFirst { (idx, r) ->
             idx > targetIndex && r.status == RevisionStatus.PENDING && r.isEmergencySession != true
@@ -92,7 +105,7 @@ object AdaptiveAlgorithm {
         var nextDateStr: String? = null
         val reference = LocalDate.parse(referenceDate)
 
-        if (score < settings.emergencyThreshold) {
+        if (ExpectedLevel.needsCatchUp(grade, expected, settings.emergencyThreshold)) {
             actionType = ActionType.EMERGENCY
             val emergencyDate = reference.plusDays(1).toString()
             nextDateStr = emergencyDate
@@ -110,7 +123,7 @@ object AdaptiveAlgorithm {
                 adjustedIntervalDays = 1,
             )
             revisions.add(targetIndex + 1, emergency)
-            message = "Score difficile ($score/100) : Une session de rattrapage immédiate est programmée pour demain afin de consolider l'ancrage."
+            message = "Score difficile ($grade/100) : Une session de rattrapage immédiate est programmée pour demain afin de consolider l'ancrage."
         } else if (nextPendingIndex != -1) {
             val nextRev = revisions[nextPendingIndex]
             val intervals = settings.intervals
@@ -142,25 +155,30 @@ object AdaptiveAlgorithm {
             val nextDay = FrenchDates.relativeDay(nextDate, now.atZone(zone).toLocalDate())
             // Écart D7 : accord du nombre de jours (« 1 jour », le web écrit « 1 jours »).
             message = when {
-                score == 50 -> {
+                grade == expected -> {
                     actionType = ActionType.EXACT
-                    "Niveau idéal (50/100) : Intervalle d'origine parfaitement conservé ($adaptedGap ${plural(adaptedGap, "jour")}). Prochaine révision $nextDay."
+                    "Niveau idéal ($grade/100) : Intervalle d'origine parfaitement conservé ($adaptedGap ${plural(adaptedGap, "jour")}). Prochaine révision $nextDay."
                 }
-                score > 50 -> {
+                // L’arrondi ne change pas l’intervalle : inutile d’annoncer « 4 jours au lieu de 4j ».
+                currentRev.programmeId != null && adaptedGap == defaultStepGap -> {
+                    actionType = if (grade > expected) ActionType.EXPANDED else ActionType.SHORTENED
+                    "${if (grade > expected) "Au-dessus" else "Au-dessous"} du niveau attendu ($grade/100) : intervalle conservé ($adaptedGap ${plural(adaptedGap, "jour")}). Prochaine révision $nextDay."
+                }
+                grade > expected -> {
                     actionType = ActionType.EXPANDED
                     val percent = jsRound((factor - 1) * 100)
-                    "Excellente maîtrise ($score/100) : Intervalle espacé de +$percent% ($adaptedGap ${plural(adaptedGap, "jour")} au lieu de ${defaultStepGap}j). Prochaine révision $nextDay."
+                    "Excellente maîtrise ($grade/100) : Intervalle espacé de +$percent% ($adaptedGap ${plural(adaptedGap, "jour")} au lieu de ${defaultStepGap}j). Prochaine révision $nextDay."
                 }
                 else -> {
                     actionType = ActionType.SHORTENED
                     val percent = jsRound((1 - factor) * 100)
-                    "Difficultés constatées ($score/100) : Intervalle rapproché de -$percent% ($adaptedGap ${plural(adaptedGap, "jour")} au lieu de ${defaultStepGap}j). Prochaine révision $nextDay."
+                    "Difficultés constatées ($grade/100) : Intervalle rapproché de -$percent% ($adaptedGap ${plural(adaptedGap, "jour")} au lieu de ${defaultStepGap}j). Prochaine révision $nextDay."
                 }
             }
         } else {
-            message = "Bravo ! Tu as validé le cycle complet de révisions de ce cours avec la note de $score/100 !"
+            message = "Bravo ! Tu as validé le cycle complet de révisions de ce cours avec la note de $grade/100 !"
         }
 
-        return Result(revisions, Explanation(score, factor, message, actionType, nextDateStr))
+        return Result(revisions, Explanation(grade, factor, message, actionType, nextDateStr))
     }
 }

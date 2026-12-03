@@ -123,7 +123,7 @@ struct PlanningScreen: Equatable {
                         subject: item.subject,
                         phaseLine: "\(phaseLabel) · \(number)",
                         done: done,
-                        footer: done ? "Terminée · \(item.revision.score.map(String.init) ?? "—")/100" : "Voir la séance →",
+                        footer: done ? (item.revision.ungraded ? "Terminée" : "Terminée · \(item.revision.score.map(String.init) ?? "—")/100") : "Voir la séance →",
                         accessibilityLabel: "\(item.subject.name), \(item.revision.stepLabel), \(phaseLabel), \(number) \(item.course.title)\(done ? ", terminée" : "")"
                     )
                 },

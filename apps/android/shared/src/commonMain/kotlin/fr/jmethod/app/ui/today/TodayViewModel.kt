@@ -54,7 +54,7 @@ data class SessionSheetState(
 
 sealed interface TodayEvent {
     data class Toast(val title: String, val message: String, val warning: Boolean) : TodayEvent
-    /** Petite pluie de confettis (autoévaluation à 75 ou plus). */
+    /** Petite pluie de confettis (autoévaluation nettement au-dessus du niveau attendu). */
     data object Confetti : TodayEvent
     /** Feu d’artifice : la dernière séance due de la soirée vient d’être faite. */
     data object Fireworks : TodayEvent
@@ -128,7 +128,7 @@ class TodayViewModel(
      * S’il reste des séances dues ce soir, la fiche affiche le résultat et propose la suivante (8.2) ;
      * sinon elle se ferme (feu d’artifice si le programme vient d’être terminé).
      */
-    fun submitScore(revisionId: String, score: Int) {
+    fun submitScore(revisionId: String, score: Int?) {
         val open = sheet.value
         if (open == null || open.revisionId != revisionId || open.submitting) return
         sheet.value = open.copy(submitting = true)
@@ -184,7 +184,11 @@ class TodayViewModel(
             }
             if (stillOpen) sheet.value = null
             val settings = repository.current().settings
-            if (ScorePreview.of(score, settings.sensitivity, settings.emergencyThreshold).confettiOnSubmit && !done.celebrate) events.send(TodayEvent.Confetti)
+            val validated = done.revisions.firstOrNull { it.id == revisionId }
+            val expected = validated?.let(fr.jmethod.app.domain.ExpectedLevel::of)
+            val grade = validated?.score
+            if (grade != null && expected != null && !done.celebrate &&
+                ScorePreview.of(grade, settings.sensitivity, settings.emergencyThreshold, expected).confettiOnSubmit) events.send(TodayEvent.Confetti)
             if (done.celebrate) {
                 events.send(TodayEvent.Fireworks)
                 events.send(TodayEvent.Toast("Programme terminé", toast.message, warning))

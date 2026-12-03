@@ -197,7 +197,7 @@ struct RevisionSessionSheet: View {
 
     /// Comme Android : s'il reste une séance au programme, la fiche affiche le résultat et propose la suivante, sans
     /// message ni confettis par-dessus ; sinon elle se ferme (message, confettis ou feu d'artifice dans Aujourd'hui).
-    private func validate(score: Int) {
+    private func validate(score: Int?) {
         guard let validation = app.submitScore(revisionId: revisionId, score: score, showsResult: true) else {
             // Séance déjà validée ou disparue : retour à la fiche.
             path = []

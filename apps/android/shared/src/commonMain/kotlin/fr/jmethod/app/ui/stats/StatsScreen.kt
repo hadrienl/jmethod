@@ -111,7 +111,7 @@ fun StatsScreen(model: StatsModel, contentPadding: PaddingValues) {
                         Text("Matières à retravailler", fontWeight = FontWeight.Bold, color = JColors.Amber900, modifier = Modifier.semantics { heading() })
                         Spacer(Modifier.height(JSpacing.xs))
                         Text(
-                            "Leur score moyen est sous l’équilibre (50/100). Les prochaines séances de ces matières sont déjà rapprochées pour t’aider.",
+                            "Leurs notes sont en moyenne sous le niveau attendu. Commence par elles quand tu as un peu de temps.",
                             style = MaterialTheme.typography.bodySmall, color = JColors.Amber900,
                         )
                         Spacer(Modifier.height(JSpacing.m))

@@ -40,7 +40,7 @@ final class AppModel {
     }
     /// Incrémenté quand la dernière séance du programme est validée (feu d'artifice).
     private(set) var celebration = 0
-    /// Incrémenté pour une séance validée avec au moins 75/100 (petite gerbe, comme le web).
+    /// Incrémenté pour une séance validée nettement au-dessus du niveau attendu (petite gerbe).
     private(set) var confetti = 0
     var toast: Toast?
     /// Feuille ouverte (une seule à la fois) : autoévaluation, détail de séance, fiche de cours, création de cours.
@@ -271,24 +271,25 @@ final class AppModel {
 
     /// Validation d'une séance du programme : autoévaluation puis replanification adaptative depuis le jour préparé.
     @discardableResult
-    func validate(revisionId: String, score: Int) -> AdaptiveAlgorithm.Explanation? {
+    func validate(revisionId: String, score: Int?) -> AdaptiveAlgorithm.Explanation? {
         submitScore(revisionId: revisionId, score: score, showsResult: false)?.explanation
     }
 
     /// « Valider » dans la fiche de séance. S'il reste une séance au programme et que la fiche affiche le résultat
     /// (`showsResult`), ni message ni confettis par-dessus (comme Android) ; sinon la fiche se ferme et ils prennent
     /// le relais (feu d'artifice et « Programme terminé » quand la dernière séance du soir est validée).
-    func submitScore(revisionId: String, score: Int, showsResult: Bool) -> Validation? {
+    func submitScore(revisionId: String, score: Int?, showsResult: Bool) -> Validation? {
         refreshDay()
         let outcome: ScoreSubmission.Outcome
         do {
             try prepareRevisionDays(openCurrent: true)
             outcome = try ScoreSubmission.submit(
                 revisions: document.revisions, courses: document.courses, settings: document.settings,
-                revisionId: revisionId, score: max(0, min(100, score)), now: now(), programmes: document.programmes
+                revisionId: revisionId, score: score.map { max(0, min(100, $0)) }, now: now(), programmes: document.programmes
             )
         } catch {
-            toast = .init(title: "Séance non enregistrée", message: "Les dates de ce cours sont invalides.", kind: .warning)
+            let message = (error as? RevisionProgrammes.Failure)?.message ?? "Les dates de ce cours sont invalides."
+            toast = .init(title: "Séance non enregistrée", message: message, kind: .warning)
             return nil
         }
         today = outcome.today
@@ -307,12 +308,15 @@ final class AppModel {
             RevisionSession.nextDue(revisions: document.revisions, courses: document.courses,
                                     subjects: document.subjects, today: today, excluding: revisionId)
         let warning = outcome.toast?.kind == .warning
-        let title = outcome.toast?.title ?? "Révision validée (\(score)/100)"
+        let title = outcome.toast?.title ?? "Séance validée"
         let message = outcome.toast?.message ?? explanation.message
         if !(showsResult && next != nil) {
             if outcome.celebrate {
                 celebration += 1
-            } else if score >= 75 {
+            } else if let validated = outcome.revisions.first(where: { $0.id == revisionId }), let grade = validated.score,
+                      let expected = ExpectedLevel.of(validated),
+                      ScorePreview(score: grade, sensitivity: document.settings.sensitivity, emergencyThreshold: document.settings.emergencyThreshold,
+                                   expected: expected).confettiOnSubmit {
                 confetti += 1
             }
             if outcome.toast != nil {

@@ -188,8 +188,8 @@ struct SettingsView: View {
                        in: SettingsLogic.thresholdRange, step: SettingsLogic.thresholdStep)
                     .tint(Theme.danger)
                     .accessibilityLabel("Seuil de rattrapage")
-                    .accessibilityValue("Moins de \(SettingsLogic.jsNumber(value.threshold)) sur 100")
-                Text("Toute note inférieure à ce seuil programme une séance de rattrapage le lendemain (J+1).")
+                    .accessibilityValue("Plus de \(SettingsLogic.jsNumber(ExpectedLevel.catchUpGap(value.threshold))) points sous le niveau attendu")
+                Text("Le niveau attendu suit la courbe de l’oubli : de 50 à J1 jusqu’à 90 à partir de J30. Une note trop en dessous programme une séance de rattrapage le lendemain (J+1).")
                     .font(.footnote).foregroundStyle(Theme.textSecondary)
             }
             .panel()
