@@ -115,16 +115,16 @@ struct RevisionSessionSheet: View {
         return VStack(alignment: .leading, spacing: Spacing.xs) {
             FlowRow(spacing: Spacing.xs) {
                 HStack(spacing: Spacing.xs) {
-                    SubjectDot(color: detail.subject.color)
-                    Text(detail.subject.name).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    SubjectDot(color: detail.subject.color, size: 14)
+                    Text(detail.subject.name).font(.title3.weight(.bold)).foregroundStyle(Theme.text)
                 }
                 .accessibilityElement(children: .combine)
-                Tag(text: "\(revision.stepLabel) · \(detail.phaseLabel)", foreground: colors.text, background: colors.background)
+                Tag(text: "\(revision.stepLabel) · \(detail.phaseLabel)", foreground: colors.text, background: colors.background, font: .headline)
             }
             Text(detail.course.title).font(.title2.weight(.bold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
             Text(RevisionProgrammes.references(detail.revision, courses: app.document.courses)).font(.subheadline).foregroundStyle(Theme.textSecondary)
             if let late = RevisionSession.lateLabel(revision, today: app.today) {
-                Label(late, systemImage: "clock.arrow.circlepath").font(.footnote.weight(.semibold)).foregroundStyle(Theme.warning)
+                Label(late, systemImage: "clock.arrow.circlepath").font(.headline).foregroundStyle(Theme.warning)
             } else if detail.completedLine == nil {
                 Text(detail.plannedLine).font(.footnote).foregroundStyle(Theme.textSecondary)
             }

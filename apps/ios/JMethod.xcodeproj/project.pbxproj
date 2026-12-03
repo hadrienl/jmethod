@@ -61,6 +61,7 @@
 		63844ED0B97EC1DCE896C74D /* notebook-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = AFC03DB300FFFBF76B8B056D /* notebook-vectors.json */; };
 		6583696E719762E48CD5B648 /* AttachmentDownloadTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36CF3903B601E3E65191CD0B /* AttachmentDownloadTests.swift */; };
 		679359228AF16FE64B63F358 /* NotebookModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD1A2F5D2BFED3D2B90D17F4 /* NotebookModel.swift */; };
+		67EB2B6BA7390CF0BA5F7FA7 /* PlanningMonthTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = 470B6694860E3B396AD6B840 /* PlanningMonthTable.swift */; };
 		68618BA2A214A5A935827B39 /* NotebookDocumentVectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68FCEF29ACA52EEA64E3750C /* NotebookDocumentVectorTests.swift */; };
 		699C27268D3B17046E3F9653 /* NotebookCourseImporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = C8EE9FECCD29D7EE44EC75E8 /* NotebookCourseImporter.swift */; };
 		6A3665D665D310D864F0340F /* ScreenVectorTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 967C27C9DDEDDECB71672EFA /* ScreenVectorTests.swift */; };
@@ -78,12 +79,15 @@
 		7A120E3B80030D66A603826A /* DeviationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEC33F7E47FC0C004F57CFF4 /* DeviationTests.swift */; };
 		7A3F846422BA24138C50D61D /* TodayWidgetCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = D379D5C4D73DCF51D05C1A86 /* TodayWidgetCard.swift */; };
 		8041BC77480BBBBBA9A120E5 /* streak-vectors.json in Resources */ = {isa = PBXBuildFile; fileRef = C134B50C74A09064B6CEF659 /* streak-vectors.json */; };
+		86041EF3A69521DD0BBDF4E5 /* PlanningZoom.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8F2E10CF8FB13E58E3CB893 /* PlanningZoom.swift */; };
 		86253C8A809CD2FA7B7B394A /* NotebookCourseDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20E0DEE724400B2FB6B3AE9D /* NotebookCourseDraft.swift */; };
 		86BD61753ED80E0DF569114D /* DocumentViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D17570EC1A48241F0906D534 /* DocumentViewer.swift */; };
 		87A3F2683454074844783DB7 /* ColorWheelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1470F006C9BEDA47AC16F8BE /* ColorWheelTests.swift */; };
 		8B635AD8F612516B11AFBB0D /* StatsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1E68BCB0DF749A051C645989 /* StatsView.swift */; };
 		8C67E43703BBD69EA98AD066 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CE148ACA9596BE68E4E992A6 /* RootView.swift */; };
+		8D15BDEA5DEDD7AE543C8784 /* PlanningZoomTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 224A27B9DFDBAF9279677529 /* PlanningZoomTests.swift */; };
 		8E6530641EB324B1A62805CB /* raw in Resources */ = {isa = PBXBuildFile; fileRef = 785874B1082420EA0634B580 /* raw */; };
+		928DA963E71614A747B194B2 /* PlanningTable.swift in Sources */ = {isa = PBXBuildFile; fileRef = EA5FAB1A24EABA8B188BBB45 /* PlanningTable.swift */; };
 		928E4942E1A32DCAF5776025 /* Celebration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B541EB1557D2095377336CE1 /* Celebration.swift */; };
 		9355AFAE668AA0F5DE2AC133 /* SchoolSignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20CE9648D780E3B2225ACE06 /* SchoolSignInView.swift */; };
 		9365835E87F9C37A46C7FB14 /* TodayScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAC3D4FBEBC30EA698B50046 /* TodayScreen.swift */; };
@@ -175,6 +179,7 @@
 		20CE9648D780E3B2225ACE06 /* SchoolSignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolSignInView.swift; sourceTree = "<group>"; };
 		20E0DEE724400B2FB6B3AE9D /* NotebookCourseDraft.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotebookCourseDraft.swift; sourceTree = "<group>"; };
 		20F891866B6C3BEC30A04152 /* libz.tbd */ = {isa = PBXFileReference; lastKnownFileType = "sourcecode.text-based-dylib-definition"; name = libz.tbd; path = usr/lib/libz.tbd; sourceTree = SDKROOT; };
+		224A27B9DFDBAF9279677529 /* PlanningZoomTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningZoomTests.swift; sourceTree = "<group>"; };
 		23502B2616A8AEB9C3BF546E /* CourseDetailSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseDetailSheet.swift; sourceTree = "<group>"; };
 		274064653364A7E566CBD3E3 /* expected-level-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "expected-level-vectors.json"; sourceTree = "<group>"; };
 		2A03BA5B75BE65410D97450F /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
@@ -187,6 +192,7 @@
 		40563EB19199222A950FC3EB /* PronoteEntHook.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = PronoteEntHook.js; sourceTree = "<group>"; };
 		40C9976E84F3548293D826BE /* CoursesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CoursesView.swift; sourceTree = "<group>"; };
 		4272D901F7FE229470402FF0 /* SubjectMatcher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubjectMatcher.swift; sourceTree = "<group>"; };
+		470B6694860E3B396AD6B840 /* PlanningMonthTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningMonthTable.swift; sourceTree = "<group>"; };
 		48F7B9D29C682E24738D82A3 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
 		4C7B9C5390B1BA273D6D0B9E /* PronoteKeychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PronoteKeychain.swift; sourceTree = "<group>"; };
 		4DD846CF3DF52095F04CAC7F /* StatsSettingsVectorTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StatsSettingsVectorTests.swift; sourceTree = "<group>"; };
@@ -264,6 +270,7 @@
 		D379D5C4D73DCF51D05C1A86 /* TodayWidgetCard.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TodayWidgetCard.swift; sourceTree = "<group>"; };
 		D47FED192427EBED3DC1AF75 /* HardeningTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HardeningTests.swift; sourceTree = "<group>"; };
 		D79F70AD2F187F514D3FB62F /* EveningProgramme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EveningProgramme.swift; sourceTree = "<group>"; };
+		D8F2E10CF8FB13E58E3CB893 /* PlanningZoom.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningZoom.swift; sourceTree = "<group>"; };
 		DB1FEC54D51693A8AE214A8D /* RevisionProgrammes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisionProgrammes.swift; sourceTree = "<group>"; };
 		DCBD2A48301D70A69CBD2E4C /* ProtocolCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProtocolCodec.swift; sourceTree = "<group>"; };
 		DD31B2D8B50F706B63A223F7 /* RevisionProgrammeSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RevisionProgrammeSheet.swift; sourceTree = "<group>"; };
@@ -275,6 +282,7 @@
 		E9A7BF5D543FB18A1692156E /* school-directory-vectors.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = "school-directory-vectors.json"; sourceTree = "<group>"; };
 		E9E079A8DB723876897EB6A9 /* SchoolDirectoryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SchoolDirectoryTests.swift; sourceTree = "<group>"; };
 		EA2C080F5ACDF5E0F2FA5489 /* constants.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = constants.json; sourceTree = "<group>"; };
+		EA5FAB1A24EABA8B188BBB45 /* PlanningTable.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlanningTable.swift; sourceTree = "<group>"; };
 		EBB46640DD61EF9167363679 /* SessionExpiryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SessionExpiryTests.swift; sourceTree = "<group>"; };
 		EE53B72F9B8215BBCA50B4AC /* FrenchDate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrenchDate.swift; sourceTree = "<group>"; };
 		EE726428DC0D03A0C10D4B3D /* PDFText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PDFText.swift; sourceTree = "<group>"; };
@@ -324,7 +332,10 @@
 		12464397C7B71EDC92009F95 /* Planning */ = {
 			isa = PBXGroup;
 			children = (
+				470B6694860E3B396AD6B840 /* PlanningMonthTable.swift */,
+				EA5FAB1A24EABA8B188BBB45 /* PlanningTable.swift */,
 				09C3B8C1F98785019EE0045D /* PlanningView.swift */,
+				D8F2E10CF8FB13E58E3CB893 /* PlanningZoom.swift */,
 			);
 			path = Planning;
 			sourceTree = "<group>";
@@ -444,6 +455,7 @@
 				7629AC8AC44CBEF54052F4CA /* NotebookCourseTests.swift */,
 				68FCEF29ACA52EEA64E3750C /* NotebookDocumentVectorTests.swift */,
 				E96E089466C9C0BE508A501A /* NotebookVectorTests.swift */,
+				224A27B9DFDBAF9279677529 /* PlanningZoomTests.swift */,
 				E3A2B461DB3494BB11F44C33 /* PronoteTests.swift */,
 				85979BCF46927D316BA47D60 /* ProtocolVectorTests.swift */,
 				EF6F0AAD5BA325C5D09C9FC2 /* RevisionProgrammesTests.swift */,
@@ -809,8 +821,11 @@
 				32761D954E6A97C1C3DDF01F /* NotebookView.swift in Sources */,
 				24359B37BBB048E7F308E602 /* PDFText.swift in Sources */,
 				7535990551E276EC2EC16025 /* PasswordField.swift in Sources */,
+				67EB2B6BA7390CF0BA5F7FA7 /* PlanningMonthTable.swift in Sources */,
 				0D2228EC72E0D4645C6D07E3 /* PlanningScreen.swift in Sources */,
+				928DA963E71614A747B194B2 /* PlanningTable.swift in Sources */,
 				49B2163237DF036133913027 /* PlanningView.swift in Sources */,
+				86041EF3A69521DD0BBDF4E5 /* PlanningZoom.swift in Sources */,
 				9EFABF1781E3D4BD07A74021 /* PreviewFixture.swift in Sources */,
 				2DFD4902274BA6E56BF48BF6 /* PronoteClient.swift in Sources */,
 				199061700141E3C130EA5816 /* PronoteEntFlow.swift in Sources */,
@@ -873,6 +888,7 @@
 				E92BA4CB994EDB38A15670FA /* NotebookCourseTests.swift in Sources */,
 				68618BA2A214A5A935827B39 /* NotebookDocumentVectorTests.swift in Sources */,
 				E995D77CF4AA5DCB4426F338 /* NotebookVectorTests.swift in Sources */,
+				8D15BDEA5DEDD7AE543C8784 /* PlanningZoomTests.swift in Sources */,
 				F8725271A6E91CE859F34A79 /* PronoteTests.swift in Sources */,
 				C67FEE5EC4B39254FC31F6E3 /* ProtocolVectorTests.swift in Sources */,
 				79966E40AC6DF69D93B7ED08 /* RevisionProgrammesTests.swift in Sources */,

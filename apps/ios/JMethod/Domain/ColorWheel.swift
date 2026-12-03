@@ -140,4 +140,20 @@ enum ColorWheel {
 
     /// Couleur trop claire sur fond blanc (< 3:1) : la pastille garde la couleur brute mais reçoit un contour neutre.
     static func needsOutline(_ hex: String) -> Bool { (contrast(hex, "#FFFFFF") ?? 1) < 3 }
+
+    /// Mélange linéaire de deux couleurs (0 = `from`, 1 = `to`) ; un code invalide donne le gris neutre de `Color(hex:)`.
+    static func mix(_ from: String, _ to: String, _ amount: Double) -> String {
+        let (a, b) = (rgb(from) ?? (0x94, 0xA3, 0xB8), rgb(to) ?? (0x94, 0xA3, 0xB8))
+        func channel(_ x: Int, _ y: Int) -> Int { Int((Double(x) + (Double(y) - Double(x)) * amount).rounded()) }
+        return String(format: "#%02X%02X%02X", channel(a.0, b.0), channel(a.1, b.1), channel(a.2, b.2))
+    }
+
+    /// Liseré d'une seule teinte : la couleur de la matière, foncée par pas de 5 % jusqu'à 3:1 sur blanc si elle est trop claire.
+    static func stripe(_ hex: String) -> String {
+        (0...20).lazy.map { mix(hex, "#0F172A", Double($0) * 0.05) }.first { !needsOutline($0) } ?? "#0F172A"
+    }
+
+    /// Blocs du Planning : fond teinté de la matière, et ton foncé lisible dessus même si la couleur choisie est très claire.
+    static func blockTint(_ hex: String, done: Bool) -> String { mix("#FFFFFF", hex, done ? 0.08 : 0.22) }
+    static func blockInk(_ hex: String) -> String { mix(hex, "#0F172A", 0.65) }
 }

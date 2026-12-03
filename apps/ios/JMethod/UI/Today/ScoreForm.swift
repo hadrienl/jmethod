@@ -39,17 +39,12 @@ struct ScoreForm: View {
             VStack(alignment: .leading, spacing: Spacing.l) {
                 VStack(alignment: .leading, spacing: Spacing.xs) {
                     FlowRow {
-                        HStack(spacing: Spacing.xxs + 2) {
-                            SubjectDot(color: subject?.color ?? "#94A3B8", size: 8)
-                            Text(subject?.name ?? "Matière")
+                        HStack(spacing: Spacing.xs) {
+                            SubjectDot(color: subject?.color ?? "#94A3B8", size: 14)
+                            Text(subject?.name ?? "Matière").font(.title3.weight(.bold)).foregroundStyle(Theme.text)
                         }
-                        .font(.tagLabel)
-                        .foregroundStyle(Theme.textSecondary)
-                        .padding(.horizontal, Spacing.xs)
-                        .padding(.vertical, Spacing.xxs)
-                        .background(Theme.background, in: RoundedRectangle(cornerRadius: Radius.tag, style: .continuous))
                         .accessibilityElement(children: .combine)
-                        Tag(text: "\(revision.phaseLabel) · \(revision.stepLabel)", foreground: phaseColors.text, background: phaseColors.background)
+                        Tag(text: "\(revision.stepLabel) · \(revision.phaseLabel)", foreground: phaseColors.text, background: phaseColors.background, font: .headline)
                     }
                     Text("\(RevisionProgrammes.references(revision, courses: app.document.courses)) : \(course.title)").font(.title2.weight(.bold)).foregroundStyle(Theme.text)
                         .accessibilityAddTraits(.isHeader)

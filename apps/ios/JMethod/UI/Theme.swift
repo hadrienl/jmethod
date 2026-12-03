@@ -137,12 +137,12 @@ extension View {
     }
 
     /// Contenu d'un onglet : marges et largeur lisible communes.
-    func screenContent() -> some View {
+    func screenContent(maxWidth: CGFloat = Spacing.readable) -> some View {
         self
             .padding(.horizontal, Spacing.screen)
             .padding(.top, Spacing.xs)
             .padding(.bottom, Spacing.l)
-            .frame(maxWidth: Spacing.readable)
+            .frame(maxWidth: maxWidth)
             .frame(maxWidth: .infinity)
     }
 }
@@ -256,17 +256,13 @@ struct SubjectDot: View {
     }
 }
 
-/// Filet de couleur de matière en bord de tuile (Planning, aperçu du sélecteur). La largeur colorée reste entière ;
-/// une couleur trop claire reçoit un trait neutre de 1 pt seulement sur son bord intérieur (côté contenu).
+/// Filet de couleur de matière en bord de tuile (Planning, aperçu du sélecteur) : une seule bande droite,
+/// foncée si la couleur est trop claire sur blanc (`ColorWheel.stripe`).
 struct SubjectColorBar: View {
     let color: String
     var width: CGFloat = 4
     var body: some View {
-        HStack(spacing: 0) {
-            Rectangle().fill(Color(hex: color)).frame(width: width)
-            if ColorWheel.needsOutline(color) { Rectangle().fill(Theme.textMuted).frame(width: 1) }
-        }
-        .accessibilityHidden(true)
+        Rectangle().fill(Color(hex: ColorWheel.stripe(color))).frame(width: width).accessibilityHidden(true)
     }
 }
 
@@ -276,13 +272,14 @@ struct Tag: View {
     var foreground: Color = Theme.violetDark
     var background: Color = Theme.violetSoft
     var systemImage: String?
+    var font: Font = .tagLabel
 
     var body: some View {
         HStack(spacing: Spacing.xxs) {
             if let systemImage { Image(systemName: systemImage).imageScale(.small).accessibilityHidden(true) }
             Text(text)
         }
-        .font(.tagLabel)
+        .font(font)
         .foregroundStyle(foreground)
         .padding(.horizontal, Spacing.xs)
         .padding(.vertical, Spacing.xxs)
