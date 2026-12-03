@@ -83,6 +83,8 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import fr.jmethod.app.ui.components.LocalContentWidth
+import fr.jmethod.app.ui.components.LocalWindowLayout
+import fr.jmethod.app.ui.platform.LocalPlatform
 import fr.jmethod.app.domain.FrenchDates
 import fr.jmethod.app.domain.PlanningMode
 import fr.jmethod.app.domain.PlanningModel
@@ -120,57 +122,74 @@ fun PlanningScreen(
     val selection = state.selection
     val mode = selection.mode
     val days = state.model.days
-    val wide = fr.jmethod.app.ui.components.LocalWindowLayout.current.wide
+    val wide = LocalWindowLayout.current.wide
     val listState = rememberLazyListState()
     // Texte très agrandi : la liste par jour reste plus lisible qu’un tableau.
     val table = LocalDensity.current.fontScale <= 1.3f
     // Le corps touche l’en-tête collant : pas d’espacement automatique entre les éléments du tableau.
     val joined = table && mode != PlanningMode.MONTH
     val gap = if (joined) Modifier.padding(bottom = JSpacing.m) else Modifier
-    val largeMonth = table && LocalContentWidth.current >= 720.dp
+    // Largeur sans le volet : ouvrir un J depuis le mois ne doit pas remplacer le tableau par la grille.
+    val largeMonth = table && LocalWindowLayout.current.contentWidth >= 720.dp
     // Le zoom ne concerne que le tableau (pas la liste en très grand texte ni le mois compact).
     val shown = joined || (largeMonth && mode == PlanningMode.MONTH)
     val zoom by viewModel.zoom.collectAsState()
+    val touch = !LocalPlatform.current.isDesktop
     val zoomInline = LocalContentWidth.current >= 900.dp
     var openEvent by rememberSaveable { mutableStateOf<String?>(null) }
     days.flatMap { it.events }.firstOrNull { it.id == openEvent }?.let { line ->
         EventSheet(line, onAdd = { openEvent = null; onAddCourseFrom(line.event) }, onDismiss = { openEvent = null })
     }
-    BoxWithConstraints(Modifier.fillMaxSize().then(if (shown) Modifier.planningZoomGestures(zoom, viewModel::setZoom) else Modifier)) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (shown) Modifier.planningZoomGestures({ viewModel.zoom.value }, viewModel::setZoom) else Modifier)) {
         val direction = LocalLayoutDirection.current
         val screen = screenPadding(contentPadding, 24.dp)
         val metrics = planningTableMetrics(maxWidth - screen.calculateStartPadding(direction) - screen.calculateEndPadding(direction), days.size.coerceAtMost(7), if (shown) zoom else 1f)
+        val viewport = constraints.maxWidth
         val horizontal = rememberScrollState()
         val pull = remember { mutableFloatStateOf(0f) }
         var recenter by remember { mutableStateOf(0) }
         // Après un glissement vers la période voisine : 1 arrive au début, -1 à la fin.
         var landing by remember { mutableStateOf(0) }
         val onMove: (Int) -> Unit = { direction -> landing = direction; viewModel.move(direction) }
-        // Tableau plus large que l’écran : la colonne d’aujourd’hui, ou du jour choisi, d’abord.
+        // Jour du dernier J ouvert : sa colonne reste visible quand le volet rétrécit le tableau.
+        var openedDay by remember(mode, days.first().date) { mutableStateOf<Int?>(null) }
+        val openRevision: (String) -> Unit = { id ->
+            openedDay = days.indexOfFirst { day -> day.tiles.any { it.revisionId == id } }.takeIf { it >= 0 }?.rem(7)
+            onOpenRevision(id)
+        }
+        // Tableau plus large que l’écran : la colonne du jour choisi (aujourd’hui à l’ouverture) d’abord.
         LaunchedEffect(mode, days.first().date, recenter) {
             // La largeur du nouveau tableau n’est connue qu’après sa mise en page.
             if (horizontal.maxValue != Int.MAX_VALUE) withFrameNanos {}
             val arrival = landing
             landing = 0
-            val column = days.indexOfFirst { it.isToday }.takeIf { it >= 0 } ?: days.indexOfFirst { it.date == selection.date.toString() }
-            horizontal.scrollTo(if (arrival > 0) 0 else if (arrival < 0) horizontal.maxValue else metrics.columnPx * (column.coerceAtLeast(0) % 7))
+            val column = days.indexOfFirst { it.date == selection.date.toString() }.coerceAtLeast(0) % 7
+            horizontal.scrollTo(if (arrival > 0) 0 else if (arrival < 0) horizontal.maxValue else metrics.columnPx * column)
         }
-        // Zoom ou fenêtre redimensionnée : le centre reste en place.
-        val drawn = remember { mutableStateOf(mode to metrics.columnPx) }
-        LaunchedEffect(mode, metrics.columnPx) {
-            val (oldMode, old) = drawn.value
-            if (oldMode == mode && old != metrics.columnPx) {
+        // Zoom, fenêtre redimensionnée ou volet ouvert : le centre reste en place.
+        val drawn = remember { mutableStateOf(Triple(mode, metrics.columnPx, viewport)) }
+        LaunchedEffect(mode, metrics.columnPx, viewport) {
+            val (oldMode, oldColumn, oldViewport) = drawn.value
+            if (oldMode == mode && (oldColumn != metrics.columnPx || oldViewport != viewport)) {
                 val half = horizontal.viewportSize / 2f
-                val target = (horizontal.value + half) * metrics.columnPx / old - half
+                val centre = (horizontal.value + half) * metrics.columnPx / oldColumn
                 withFrameNanos {}
-                horizontal.scrollTo(target.roundToInt().coerceAtLeast(0))
+                val shownWidth = horizontal.viewportSize
+                var target = (centre - shownWidth / 2f).roundToInt()
+                if (oldViewport != viewport) openedDay?.let { day ->
+                    val start = metrics.columnPx * day
+                    target = target.coerceIn(minOf(start, maxOf(0, start + metrics.columnPx - shownWidth)), start)
+                }
+                horizontal.scrollTo(target.coerceAtLeast(0))
             }
-            drawn.value = mode to metrics.columnPx
+            drawn.value = Triple(mode, metrics.columnPx, viewport)
         }
-        ScrollbarBox(listState, Modifier.fillMaxSize(), barPadding = contentPadding) {
+        // La marge du haut (bandeau, barre d’état) est hors de la liste : l’en-tête collant ne passe pas dessous.
+        val top = contentPadding.calculateTopPadding()
+        ScrollbarBox(listState, Modifier.fillMaxSize().padding(top = top), barPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())) {
             LazyColumn(
                 state = listState,
-                contentPadding = screen,
+                contentPadding = PaddingValues(start = screen.calculateStartPadding(direction), end = screen.calculateEndPadding(direction), top = JSpacing.l, bottom = screen.calculateBottomPadding()),
                 verticalArrangement = if (joined) Arrangement.Top else Arrangement.spacedBy(JSpacing.m),
             ) {
                 if (wide) {
@@ -207,7 +226,7 @@ fun PlanningScreen(
                 }
                 when (mode) {
                     PlanningMode.MONTH -> if (largeMonth) {
-                        item(key = "month-table") { Zoomed(metrics) { PlanningMonthTable(days, metrics, horizontal, pull, onMove, { viewModel.openDay(LocalDate.parse(it)) }, onOpenRevision) } }
+                        item(key = "month-table") { Zoomed(metrics) { PlanningMonthTable(days, metrics, horizontal, pull, onMove, touch, { viewModel.openDay(LocalDate.parse(it)) }, openRevision) } }
                     } else {
                         item(key = "grid") { MonthGrid(days, state.today) { viewModel.openDay(LocalDate.parse(it)) } }
                         val withContent = days.filter { it.tiles.isNotEmpty() || it.events.isNotEmpty() }
@@ -225,7 +244,7 @@ fun PlanningScreen(
                                 PlanningTableHeader(days, metrics, horizontal, pull, onMove, if (mode == PlanningMode.WEEK) { date -> viewModel.openDay(LocalDate.parse(date)) } else null)
                             }
                         }
-                        item(key = "table-body") { Zoomed(metrics) { PlanningTableBody(days, metrics, horizontal, pull, onOpenRevision) { openEvent = it.id } } }
+                        item(key = "table-body") { Zoomed(metrics) { PlanningTableBody(days, metrics, horizontal, pull, openRevision) { openEvent = it.id } } }
                     } else {
                         items(days, key = { it.date }) { day -> DaySection(day, mode, onOpenRevision, onAddCourseFrom) }
                     }

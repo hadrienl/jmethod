@@ -3,12 +3,10 @@ package fr.jmethod.app.ui.planning
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.border
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.ScrollableDefaults
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.draggable
-import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.size
@@ -33,11 +31,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.PointerIcon
+import androidx.compose.ui.input.pointer.PointerType
+import androidx.compose.ui.input.pointer.isPrimaryPressed
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.util.VelocityTracker
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.isCtrlPressed
 import androidx.compose.ui.input.pointer.isMetaPressed
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -87,35 +89,36 @@ internal fun PlanningZoomControl(zoom: Float, onZoom: (Float) -> Unit, modifier:
     }
 }
 
-/** Pincement à deux doigts, ou Ctrl/Cmd + molette à l’ordinateur. Pris avant le défilement. */
-internal fun Modifier.planningZoomGestures(zoom: Float, onZoom: (Float) -> Unit): Modifier = composed {
-    val current by rememberUpdatedState(zoom)
+/**
+ * Pincement à deux doigts, ou Ctrl/Cmd + molette à l’ordinateur. Pris avant le défilement.
+ * [zoom] est relu à chaque geste : plusieurs crans peuvent arriver dans la même image.
+ */
+internal fun Modifier.planningZoomGestures(zoom: () -> Float, onZoom: (Float) -> Unit): Modifier = composed {
+    val read by rememberUpdatedState(zoom)
     val apply by rememberUpdatedState(onZoom)
     pointerInput(Unit) {
+        // Valeur fine : l’arrondi au centième ne doit pas annuler les petits mouvements.
+        var fine = 1f
+        fun scale(factor: Float) {
+            val current = read()
+            if (PlanningZoom.clamp(fine) != current) fine = current
+            fine = (fine * factor).coerceIn(PlanningZoom.MIN, PlanningZoom.MAX)
+            apply(PlanningZoom.clamp(fine))
+        }
         awaitPointerEventScope {
             while (true) {
                 val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.type != PointerEventType.Scroll) continue
-                val keys = event.keyboardModifiers
-                if (!keys.isCtrlPressed && !keys.isMetaPressed) continue
-                val delta = event.changes.sumOf { it.scrollDelta.y.toDouble() }.toFloat()
-                event.changes.forEach { it.consume() }
-                if (delta != 0f) apply(PlanningZoom.clamp(current * exp(-delta.coerceIn(-3f, 3f) * 0.08f)))
-            }
-        }
-    }.pointerInput(Unit) {
-        awaitEachGesture {
-            // Valeur fine du pincement : l’arrondi ne doit pas annuler les petits mouvements.
-            var fine: Float? = null
-            do {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                if (event.changes.count { it.pressed } >= 2) {
-                    val next = ((fine ?: current) * event.calculateZoom()).coerceIn(PlanningZoom.MIN, PlanningZoom.MAX)
-                    fine = next
-                    apply(PlanningZoom.clamp(next))
+                if (event.type == PointerEventType.Scroll) {
+                    val keys = event.keyboardModifiers
+                    if (!keys.isCtrlPressed && !keys.isMetaPressed) continue
+                    val delta = event.changes.sumOf { it.scrollDelta.y.toDouble() }.toFloat()
+                    event.changes.forEach { it.consume() }
+                    if (delta != 0f) scale(exp(-delta.coerceIn(-3f, 3f) * 0.08f))
+                } else if (event.changes.count { it.pressed } >= 2) {
+                    scale(event.calculateZoom())
                     event.changes.forEach { it.consume() }
                 }
-            } while (event.changes.any { it.pressed })
+            }
         }
     }
 }
@@ -123,36 +126,67 @@ internal fun Modifier.planningZoomGestures(zoom: Float, onZoom: (Float) -> Unit)
 /**
  * Barre des jours : la glisser (doigt ou souris maintenue) fait défiler les colonnes. En bout de course,
  * tirer franchement puis relâcher passe à la période voisine (`onMove(1)` vers la gauche : la suivante).
+ * Deux doigts posés (pincement) ou un geste pris par un autre annulent tout, sans changer de période.
  */
-internal fun Modifier.dragDays(horizontal: ScrollState, pull: MutableFloatState, onMove: (Int) -> Unit): Modifier = composed {
-    val threshold = with(LocalDensity.current) { PullThreshold.toPx() }
-    val fling = ScrollableDefaults.flingBehavior()
+internal fun Modifier.dragDays(metrics: PlanningTableMetrics, horizontal: ScrollState, pull: MutableFloatState, onMove: (Int) -> Unit): Modifier = composed {
+    val threshold by rememberUpdatedState(metrics.pullThreshold)
+    val mouseSlop by rememberUpdatedState(metrics.mouseSlop)
+    val move by rememberUpdatedState(onMove)
+    val fling by rememberUpdatedState(ScrollableDefaults.flingBehavior())
     val scope = rememberCoroutineScope()
-    val state = rememberDraggableState { delta ->
-        if (pull.floatValue == 0f) {
-            pull.floatValue = delta + horizontal.dispatchRawDelta(-delta)
-            if (abs(pull.floatValue) < 0.01f) pull.floatValue = 0f
+    fun drag(delta: Float) {
+        val before = pull.floatValue
+        if (before == 0f) {
+            val left = delta + horizontal.dispatchRawDelta(-delta)
+            pull.floatValue = if (abs(left) < 0.01f) 0f else left
         } else {
-            val next = pull.floatValue + delta
+            val next = before + delta
             // Retour en arrière : le défilement reprend dès que la traction est annulée.
-            pull.floatValue = if ((next > 0) != (pull.floatValue > 0)) 0f else next
+            pull.floatValue = if ((next > 0) != (before > 0)) 0f else next
         }
     }
-    pointerHoverIcon(PointerIcon.Hand).draggable(
-        state, Orientation.Horizontal,
-        onDragStopped = { velocity ->
-            val pulled = pull.floatValue
-            pull.floatValue = 0f
-            if (abs(pulled) >= threshold) onMove(if (pulled < 0) 1 else -1)
-            else if (pulled == 0f && horizontal.maxValue in 1 until Int.MAX_VALUE) scope.launch { horizontal.scroll { with(fling) { performFling(-velocity) } } }
-        },
-    )
+    pointerHoverIcon(PointerIcon.Hand).pointerInput(Unit) {
+        awaitEachGesture {
+            val down = awaitFirstDown(requireUnconsumed = false)
+            val mouse = down.type == PointerType.Mouse
+            if (mouse && !currentEvent.buttons.isPrimaryPressed) return@awaitEachGesture
+            val slop = if (mouse) mouseSlop else viewConfiguration.touchSlop
+            val tracker = VelocityTracker().apply { addPosition(down.uptimeMillis, down.position) }
+            var moved = Offset.Zero
+            var dragging = false
+            try {
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id }
+                    if (change == null || change.isConsumed || event.changes.count { it.pressed } >= 2) return@awaitEachGesture
+                    // Relâchement compris : une pause avant de lâcher ne relance pas le défilement.
+                    tracker.addPosition(change.uptimeMillis, change.position)
+                    if (!change.pressed) break
+                    val delta = change.positionChange()
+                    moved += delta
+                    if (!dragging) {
+                        if (abs(moved.y) > slop && abs(moved.y) >= abs(moved.x)) return@awaitEachGesture
+                        if (abs(moved.x) <= slop) continue
+                        dragging = true
+                    }
+                    change.consume()
+                    drag(delta.x)
+                }
+                if (!dragging) return@awaitEachGesture
+                val pulled = pull.floatValue
+                if (abs(pulled) >= threshold) move(if (pulled < 0) 1 else -1)
+                else if (pulled == 0f && horizontal.maxValue in 1 until Int.MAX_VALUE) {
+                    val velocity = tracker.calculateVelocity().x
+                    scope.launch { horizontal.scroll { with(fling) { performFling(-velocity) } } }
+                }
+            } finally {
+                pull.floatValue = 0f
+            }
+        }
+    }
 }
 
 /** Léger suivi du geste en bout de course. */
-internal fun Modifier.followPull(pull: MutableFloatState): Modifier = graphicsLayer {
-    val limit = PullThreshold.toPx()
-    translationX = pull.floatValue.coerceIn(-limit, limit) * 0.4f
+internal fun Modifier.followPull(metrics: PlanningTableMetrics, pull: MutableFloatState): Modifier = graphicsLayer {
+    translationX = pull.floatValue.coerceIn(-metrics.pullThreshold, metrics.pullThreshold) * 0.4f
 }
-
-private val PullThreshold = 96.dp

@@ -2,6 +2,7 @@ package fr.jmethod.app
 
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -9,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performMouseInput
@@ -19,6 +21,7 @@ import fr.jmethod.app.ui.planning.PlanningZoom
 import fr.jmethod.app.ui.planning.PlanningZoomControl
 import fr.jmethod.app.ui.planning.planningZoomGestures
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.Modifier
@@ -30,6 +33,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.runComposeUiTest
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.jmethod.app.domain.FrenchDates
@@ -101,10 +105,10 @@ class PlanningTableTest {
         val opened = mutableListOf<String>()
         val month = listOf(day(monday, ('a'..'e').map { tile("$it") })) + (1L..6L).map { day(monday.plusDays(it)) }
         runComposeUiTest {
-            setContent { Column(Modifier.width(1000.dp)) { PlanningMonthTable(month, planningTableMetrics(1000.dp, 7), rememberScrollState(), remember { mutableFloatStateOf(0f) }, {}, { opened += it }, { opened += it }) } }
-            onNodeWithContentDescription("lundi 30 novembre, J1 c").performClick()
+            setContent { Column(Modifier.width(1000.dp)) { PlanningMonthTable(month, planningTableMetrics(1000.dp, 7), rememberScrollState(), remember { mutableFloatStateOf(0f) }, {}, true, { opened += it }, { opened += it }) } }
+            onNodeWithContentDescription("lundi 30 novembre, J1 c").assertHeightIsAtLeast(48.dp).performClick()
             assertEquals(0, onAllNodesWithContentDescription("lundi 30 novembre, J1 d").fetchSemanticsNodes().size)
-            onNodeWithContentDescription("2 autres séances, lundi 30 novembre").performClick()
+            onNodeWithContentDescription("2 autres séances, lundi 30 novembre").assertHeightIsAtLeast(48.dp).performClick()
         }
         assertEquals(listOf("c", "2026-11-30"), opened)
     }
@@ -146,6 +150,24 @@ class PlanningTableTest {
         assertEquals(emptyList<String>(), opened)
     }
 
+    @Test fun noStrayScrollAtAnyDensity() {
+        for (density in listOf(1f, 1.25f, 1.5f, 1.75f, 2f, 2.5f, 2.625f, 3f, 3.5f)) for (shown in listOf(week, week.take(1))) {
+            lateinit var scroll: ScrollState
+            runComposeUiTest {
+                setContent {
+                    CompositionLocalProvider(LocalDensity provides Density(density)) {
+                        Column(Modifier.requiredWidth(250.dp * shown.size)) {
+                            scroll = rememberScrollState()
+                            PlanningTableBody(shown, planningTableMetrics(250.dp * shown.size, shown.size), scroll, remember { mutableFloatStateOf(0f) }, {}, {})
+                        }
+                    }
+                }
+                waitForIdle()
+            }
+            assertEquals("densité $density, ${shown.size} jour(s)", 0, scroll.maxValue)
+        }
+    }
+
     @Test fun zoomStepsAndLimits() {
         assertEquals(listOf(1.2f, 0.8f, 1.2f, 1f, 2f, 0.8f), listOf(
             PlanningZoom.step(1f, 1), PlanningZoom.step(1f, -1), PlanningZoom.step(1.07f, 1), PlanningZoom.step(1.07f, -1), PlanningZoom.step(2f, 1), PlanningZoom.step(0.8f, -1),
@@ -160,7 +182,7 @@ class PlanningTableTest {
         var zoom by mutableStateOf(1f)
         runComposeUiTest {
             setContent {
-                Column(Modifier.width(600.dp).height(200.dp).testTag("zone").planningZoomGestures(zoom) { zoom = it }) { PlanningZoomControl(zoom, { zoom = it }) }
+                Column(Modifier.width(600.dp).height(200.dp).testTag("zone").planningZoomGestures({ zoom }) { zoom = it }) { PlanningZoomControl(zoom, { zoom = it }) }
             }
             onNodeWithContentDescription("Zoom avant").performClick()
             assertEquals(1.2f, zoom)
@@ -173,6 +195,10 @@ class PlanningTableTest {
             onNodeWithTag("zone").performMultiModalInput { key { keyDown(Key.CtrlLeft) }; mouse { scroll(-3f) }; key { keyUp(Key.CtrlLeft) } }
             waitForIdle()
             assertEquals("Ctrl + molette", 1.02f, zoom, 0.02f)
+            val before = zoom
+            onNodeWithTag("zone").performMultiModalInput { key { keyDown(Key.CtrlLeft) }; mouse { repeat(60) { scroll(-0.02f) } }; key { keyUp(Key.CtrlLeft) } }
+            waitForIdle()
+            assertTrue("petits pas cumulés : $zoom", zoom > before + 0.05f)
             onNodeWithTag("zone").performTouchInput { pinch(percentOffset(0.45f, 0.8f), percentOffset(0.2f, 0.8f), percentOffset(0.55f, 0.8f), percentOffset(0.8f, 0.8f)) }
             assertTrue("pincement : $zoom", zoom > 1.2f)
         }

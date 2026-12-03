@@ -201,12 +201,12 @@ internal fun SectionTitle(title: String, modifier: Modifier = Modifier, supporti
 
 /** Pastille de texte (étape, Jn, statut). */
 @Composable
-internal fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelMedium) {
+internal fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelMedium, maxLines: Int = 1) {
     Text(
         text,
         color = content,
         style = style,
-        maxLines = 1,
+        maxLines = maxLines,
         modifier = modifier.clip(JShapes.badge).background(container).padding(horizontal = JSpacing.s, vertical = JSpacing.xs),
     )
 }
