@@ -16,6 +16,56 @@ final class PlanningZoomTests: XCTestCase {
         XCTAssertEqual(PlanningZoom.clamp(1.2345), 1.23)
     }
 
+    /// Depuis un pincement, les boutons tombent sur les crans de 20 % (comme Android).
+    func testStepsLandOnNotches() {
+        for (from, up, down) in [(1.07, 1.2, 1.0), (1.2, 1.4, 1.0), (1.19, 1.2, 1.0), (1.21, 1.4, 1.2), (0.83, 1.0, 0.8), (1.95, 2.0, 1.8),
+                                 (0.8, 1.0, 0.8), (2.0, 2.0, 1.8)] {
+            XCTAssertEqual(PlanningZoom.stepped(from, by: 1), up, "\(from) +")
+            XCTAssertEqual(PlanningZoom.stepped(from, by: -1), down, "\(from) −")
+        }
+    }
+
+    func testColumnWidth() {
+        func width(_ available: CGFloat, days: Int = 7, compact: Bool = false, _ zoom: Double) -> CGFloat {
+            PlanningZoom.columnWidth(available: available, days: days, minimum: 104, compact: compact, zoom: zoom)
+        }
+        // Tout tient à 100 % ; agrandir élargit aussitôt, réduire ne laisse pas de vide.
+        XCTAssertEqual(width(1400, 1), 200)
+        XCTAssertEqual(width(1400, 1.4), 280, accuracy: 0.001)
+        XCTAssertEqual(width(1400, 0.8), 200)
+        // Trop étroit : 104 points au moins à 100 %, jamais moins que l'ajustement.
+        XCTAssertEqual(width(700, 1), 104)
+        XCTAssertEqual(width(700, 2), 208)
+        XCTAssertEqual(width(700, 0.8), 100)
+        // iPhone : une colonne entamée.
+        XCTAssertEqual(width(330, compact: true, 1), 120)
+        XCTAssertEqual(width(330, compact: true, 1.5), 180)
+        // Un jour seul reste à l'écran.
+        for zoom in [0.8, 1, 2] { XCTAssertEqual(width(600, days: 1, zoom), 600) }
+    }
+
+    /// Un pincement commencé pendant le geste, même terminé avant lui, ne change pas de période.
+    func testPinchBlocksPull() {
+        var gesture = PlanningPullGesture()
+        gesture.touchesBegan()
+        gesture.panBegan(inHeader: true, offset: 0)
+        XCTAssertEqual(gesture.end(translation: -200, maxOffset: 0), 1)
+        gesture.touchesBegan()
+        gesture.panBegan(inHeader: true, offset: 0)
+        gesture.pinch()
+        XCTAssertEqual(gesture.end(translation: -200, maxOffset: 0), 0)
+        // Le défilement reconnu après le pincement, dans le même geste.
+        gesture.panBegan(inHeader: true, offset: 0)
+        XCTAssertEqual(gesture.end(translation: -200, maxOffset: 0), 0)
+        // Geste suivant.
+        gesture.touchesBegan()
+        gesture.panBegan(inHeader: true, offset: 0)
+        XCTAssertEqual(gesture.end(translation: 200, maxOffset: 0), -1)
+        gesture.touchesBegan()
+        gesture.panBegan(inHeader: false, offset: 0)
+        XCTAssertEqual(gesture.end(translation: 200, maxOffset: 0), 0)
+    }
+
     func testPull() {
         // Tout tient.
         XCTAssertEqual(PlanningPull.direction(translation: 96, startOffset: 0, maxOffset: 0), 0)

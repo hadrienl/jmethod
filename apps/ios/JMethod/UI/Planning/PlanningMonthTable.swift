@@ -19,7 +19,7 @@ struct PlanningMonthTable: View {
 
     var body: some View {
         PlanningScroller(columns: FrenchDate.weekdaysLong, focus: FrenchDate.weekdaysLong[SchoolDay.weekdayIndex(focus) ?? 0], recenter: recenter,
-                         arrival: arrival, headerHeight: headerHeight, zoom: $zoom, onPull: onPull) {
+                         arrival: arrival, headerHeight: headerHeight, stickyHeader: false, zoom: $zoom, onPull: onPull) {
             VStack(spacing: 0) {
                 HStack(spacing: 0) {
                     ForEach(FrenchDate.weekdaysLong, id: \.self) { name in
@@ -48,9 +48,8 @@ struct PlanningMonthTable: View {
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            // Le mois tient toujours à 100 % ; agrandi, il défile dès que ses colonnes ne suffisent plus.
             .containerRelativeFrame(.horizontal) { width, _ in
-                max(width, min(max(104, minimumColumnWidth), width / 7) * 7 * zoom)
+                PlanningZoom.columnWidth(available: width, days: 7, minimum: max(104, minimumColumnWidth), compact: false, zoom: zoom) * 7
             }
         }
         .accessibilityIdentifier("planning-month-table")

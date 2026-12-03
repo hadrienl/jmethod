@@ -98,8 +98,8 @@ struct PlanningView: View {
                         anchor = nil
                         recenter += 1
                     }
-                    // En semaine, le tableau a pu défiler sans changer de période.
-                    .disabled(anchor == nil && (mode != .week || typeSize.isAccessibilitySize))
+                    // En semaine et en mois, le tableau a pu défiler sans changer de période.
+                    .disabled(anchor == nil && (mode == .day || !hasTable))
                     .accessibilityHint("Revient à la période d’aujourd’hui")
                 }
             }

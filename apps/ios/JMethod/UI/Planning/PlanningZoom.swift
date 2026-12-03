@@ -11,7 +11,20 @@ enum PlanningZoom {
         (min(range.upperBound, max(range.lowerBound, value)) * 100).rounded() / 100
     }
 
-    static func stepped(_ value: Double, by direction: Int) -> Double { clamp(value + Double(direction) * step) }
+    /// Cran suivant ou précédent, même depuis une valeur intermédiaire (pincement), comme Android.
+    static func stepped(_ value: Double, by direction: Int) -> Double {
+        let notch = (value / step * 100).rounded() / 100
+        return clamp((direction > 0 ? notch.rounded(.down) + 1 : notch.rounded(.up) - 1) * step)
+    }
+
+    /// Largeur d'une colonne : jamais plus étroite que l'ajustement à l'écran, élargie par le zoom. Un jour seul reste
+    /// à l'écran. Sur écran étroit, une colonne reste entamée pour montrer que la semaine continue.
+    static func columnWidth(available: CGFloat, days: Int, minimum: CGFloat, compact: Bool, zoom: Double) -> CGFloat {
+        let share = available / CGFloat(max(1, days))
+        guard days > 1 else { return share }
+        let base = compact && share < minimum ? min(available, max(minimum, available / 2.75)) : max(share, minimum)
+        return max(share, base * zoom)
+    }
 
     static func label(_ value: Double) -> String { "\(Int((value * 100).rounded())) %" }
 }
@@ -27,6 +40,29 @@ enum PlanningPull {
         if target < -threshold { return -1 }
         if target > max(0, maxOffset) + threshold { return 1 }
         return 0
+    }
+}
+
+/// Suivi d'un geste sur la barre des jours : un pincement, même terminé, interdit le changement de période jusqu'au
+/// prochain toucher.
+struct PlanningPullGesture {
+    private var pinched = false
+    private var startsInHeader = false
+    private var startOffset: CGFloat = 0
+
+    /// Premier doigt posé.
+    mutating func touchesBegan() { pinched = false }
+
+    mutating func pinch() { pinched = true }
+
+    mutating func panBegan(inHeader: Bool, offset: CGFloat) {
+        startsInHeader = inHeader
+        startOffset = offset
+    }
+
+    func end(translation: CGFloat, maxOffset: CGFloat) -> Int {
+        guard startsInHeader, !pinched else { return 0 }
+        return PlanningPull.direction(translation: translation, startOffset: startOffset, maxOffset: maxOffset)
     }
 }
 
@@ -120,6 +156,8 @@ struct PlanningScroller<Content: View>: View {
     let recenter: Int
     let arrival: PlanningArrival?
     let headerHeight: CGFloat
+    /// L'en-tête reste visible pendant le défilement vertical de la page.
+    let stickyHeader: Bool
     @Binding var zoom: Double
     /// -1 = période précédente, 1 = suivante.
     let onPull: (Int) -> Void
@@ -131,7 +169,7 @@ struct PlanningScroller<Content: View>: View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
                 content
-                    .background(PlanningScrollHook(zoom: $zoom, headerHeight: headerHeight, onPull: onPull))
+                    .background(PlanningScrollHook(zoom: $zoom, headerHeight: headerHeight, stickyHeader: stickyHeader, onPull: onPull))
             }
             // Toujours élastique : la barre des jours suit le doigt même si toutes les colonnes tiennent.
             .scrollBounceBehavior(.always, axes: .horizontal)
@@ -163,6 +201,7 @@ struct PlanningScroller<Content: View>: View {
 private struct PlanningScrollHook: UIViewRepresentable {
     @Binding var zoom: Double
     let headerHeight: CGFloat
+    let stickyHeader: Bool
     let onPull: (Int) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator() }
@@ -210,8 +249,7 @@ private struct PlanningScrollHook: UIViewRepresentable {
         private var pinch: UIPinchGestureRecognizer?
         private var observations: [NSKeyValueObservation] = []
         private var startZoom = 1.0
-        private var startOffset: CGFloat = 0
-        private var startsInHeader = false
+        private var gesture = PlanningPullGesture()
         private var contentWidth: CGFloat = 0
         /// Zoom de la dernière mise en page.
         private var layoutZoom: Double?
@@ -286,6 +324,7 @@ private struct PlanningScrollHook: UIViewRepresentable {
 
         @objc private func pinched(_ recognizer: UIPinchGestureRecognizer) {
             guard let parent else { return }
+            gesture.pinch()
             switch recognizer.state {
             case .began: startZoom = parent.zoom
             case .changed, .ended: parent.zoom = PlanningZoom.clamp(startZoom * Double(recognizer.scale))
@@ -299,19 +338,38 @@ private struct PlanningScrollHook: UIViewRepresentable {
             let translation = recognizer.translation(in: scrollView.window)
             switch recognizer.state {
             case .began:
-                startOffset = min(max(0, scrollView.contentOffset.x), maxOffset)
-                startsInHeader = recognizer.location(in: scrollView).y - translation.y <= parent.headerHeight
+                let y = recognizer.location(in: scrollView).y - translation.y - headerTop
+                gesture.panBegan(inHeader: (0...parent.headerHeight).contains(y), offset: min(max(0, scrollView.contentOffset.x), maxOffset))
             case .ended:
-                guard startsInHeader, pinch?.state != .changed else { return }
-                let direction = PlanningPull.direction(translation: translation.x, startOffset: startOffset, maxOffset: maxOffset)
+                let direction = gesture.end(translation: translation.x, maxOffset: maxOffset)
                 if direction != 0 { parent.onPull(direction) }
             default: break
             }
         }
 
+        /// Position de l'en-tête collant dans le tableau : haut visible de la page (`PlanningTableStyle.stickyOffset`).
+        private var headerTop: CGFloat {
+            guard let parent, parent.stickyHeader, let scrollView else { return 0 }
+            var ancestor = scrollView.superview
+            while let view = ancestor {
+                if let page = view as? UIScrollView {
+                    let top = CGPoint(x: 0, y: page.bounds.minY + page.adjustedContentInset.top)
+                    return max(0, page.convert(top, to: scrollView).y)
+                }
+                ancestor = view.superview
+            }
+            return 0
+        }
+
         private var maxOffset: CGFloat {
             guard let scrollView else { return 0 }
             return max(0, scrollView.contentSize.width - scrollView.bounds.width)
+        }
+
+        func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive event: UIEvent) -> Bool {
+            // Aucun doigt n'était encore posé : nouveau geste.
+            if (event.allTouches ?? []).allSatisfy({ $0.phase == .began }) { gesture.touchesBegan() }
+            return true
         }
 
         func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {

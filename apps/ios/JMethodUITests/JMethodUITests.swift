@@ -123,6 +123,18 @@ final class JMethodUITests: XCTestCase {
         capture(app, "46-planning-zoom-pinch")
         reset.tap()
 
+        // Pincement commencé sur la barre des jours : agrandit, sans changer de période.
+        let periodText = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", " – ")).firstMatch
+        let before = periodText.label
+        let bar = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH %@", "planning-day-", "aujourd’hui")).firstMatch
+        bar.pinch(withScale: 2, velocity: 2)
+        Thread.sleep(forTimeInterval: 0.8)
+        XCTAssertNotEqual(reset.label, "Zoom, 100 %, revenir à 100 %", "le pincement sur la barre agrandit")
+        XCTAssertEqual(periodText.label, before, "le pincement sur la barre ne change pas de période")
+        XCTAssertTrue(app.buttons["Semaine"].firstMatch.isSelected, "le pincement sur la barre n’ouvre pas le jour")
+        reset.tap()
+        Thread.sleep(forTimeInterval: 0.4)
+
         // Barre des jours : jusqu'au bout, puis au-delà. Arrivée par le bord opposé.
         let period = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", " – ")).firstMatch
         let initial = period.label
@@ -136,9 +148,55 @@ final class JMethodUITests: XCTestCase {
             XCTAssertTrue(dayHeader(app, "dimanche").isHittable, "arrivée en fin de semaine")
         }
         capture(app, "46-planning-day-bar")
+
+        // En-tête collant : visible, touchable et toujours glissable après un défilement vertical.
+        app.navigationBars.buttons["Aujourd’hui"].firstMatch.tap()
+        Thread.sleep(forTimeInterval: 0.6)
+        if app.frame.width >= 700 { for _ in 0..<2 { app.buttons["Zoom avant"].firstMatch.tap() } }
+        let top = bar.frame.minY
+        let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.75))
+        from.press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.2)))
+        Thread.sleep(forTimeInterval: 0.8)
+        capture(app, "46-planning-sticky")
+        XCTAssertLessThan(bar.frame.minY, top, "la page a défilé")
+        XCTAssertTrue(bar.isHittable, "l’en-tête reste visible")
+        let scrolled = periodText.exists ? periodText.label : ""
+        // Points fixes de l'écran : l'en-tête se déplace avec les colonnes.
+        let start = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: app.frame.width * 0.15, dy: bar.frame.midY))
+        for _ in 0..<5 where bar.exists {
+            start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: app.frame.width * 0.6, dy: 0)), withVelocity: .default, thenHoldForDuration: 0.1)
+            Thread.sleep(forTimeInterval: 0.8)
+        }
+        XCTAssertFalse(bar.exists, "l’en-tête collant change de semaine (\(scrolled))")
+        app.swipeDown()
+        app.swipeDown()
+        app.navigationBars.buttons["Aujourd’hui"].firstMatch.tap()
         app.buttons["Mois"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 0.6)
         XCTAssertEqual(app.buttons["planning-zoom-reset"].exists, app.frame.width >= 700, "pas de zoom sur le mois compact")
+        if app.frame.width >= 700 {
+            let month = app.descendants(matching: .any)["planning-month-table"].firstMatch
+            app.buttons["planning-zoom-reset"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.4)
+            let cell = dayHeader(app, "mercredi")
+            let width = cell.frame.width
+            for _ in 0..<2 { app.buttons["Zoom avant"].firstMatch.tap() }
+            Thread.sleep(forTimeInterval: 0.6)
+            XCTAssertEqual(cell.frame.width / width, 1.4, accuracy: 0.05, "le mois élargit ses colonnes")
+            month.swipeLeft()
+            XCTAssertTrue(app.navigationBars.buttons["Aujourd’hui"].firstMatch.isEnabled)
+            app.navigationBars.buttons["Aujourd’hui"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.6)
+            let todayCell = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label ENDSWITH %@", "planning-day-", "aujourd’hui")).firstMatch
+            XCTAssertTrue(todayCell.isHittable, "« Aujourd’hui » recentre le mois agrandi")
+            capture(app, "46-planning-month-140")
+            let monthPeriod = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "^[A-ZÉ][a-zéû]+ 20[0-9]{2}$")).firstMatch
+            let current = monthPeriod.label
+            app.buttons["planning-zoom-reset"].firstMatch.tap()
+            Thread.sleep(forTimeInterval: 0.4)
+            dragDayBar(app, month, by: -0.6)
+            XCTAssertNotEqual(monthPeriod.label, current, "la barre des jours change de mois")
+        }
     }
 
     /// Glisse la barre des jours d'une fraction de la largeur du tableau.

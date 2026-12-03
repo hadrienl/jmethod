@@ -30,12 +30,15 @@ struct PlanningTable: View {
         let rows = max(Self.minimumRows, days.map(\.tiles.count).max() ?? 0)
         let hasSlots = days.contains { !$0.events.isEmpty }
         PlanningScroller(columns: days.map(\.date), focus: focus, recenter: recenter, arrival: arrival, headerHeight: headerHeight,
-                         zoom: $zoom, onPull: onPull) {
+                         stickyHeader: true, zoom: $zoom, onPull: onPull) {
             HStack(alignment: .top, spacing: 0) {
                 ForEach(Array(days.enumerated()), id: \.element.id) { index, day in
                     DayColumn(day: day, rows: rows, rowHeight: max(88, rowHeight) * zoom, slotHeight: max(44, max(46, slotHeight) * zoom),
                               hasSlots: hasSlots, single: days.count == 1, app: app, onOpenDay: onOpenDay) { headerHeight = $0 }
-                        .containerRelativeFrame(.horizontal) { width, _ in columnWidth(available: width) }
+                        .containerRelativeFrame(.horizontal) { width, _ in
+                            PlanningZoom.columnWidth(available: width, days: days.count, minimum: max(104, minimumColumnWidth),
+                                                     compact: sizeClass != .regular, zoom: zoom)
+                        }
                         .overlay(alignment: .leading) {
                             if index > 0 { PlanningTableStyle.verticalLine }
                         }
@@ -48,16 +51,6 @@ struct PlanningTable: View {
         }
         .scrollTargetBehavior(.viewAligned)
         .accessibilityIdentifier("planning-table")
-    }
-
-    /// Jamais plus étroit que l'ajustement à l'écran ; au-delà, défilement. Sur écran étroit, une colonne reste entamée
-    /// pour montrer que la semaine continue.
-    private func columnWidth(available: CGFloat) -> CGFloat {
-        let minimum = max(104, minimumColumnWidth)
-        let share = available / CGFloat(max(1, days.count))
-        guard days.count > 1 else { return share }
-        let base = sizeClass == .regular || share >= minimum ? minimum : min(available, max(minimum, available / 2.75))
-        return max(share, base * zoom)
     }
 }
 
@@ -72,6 +65,11 @@ enum PlanningTableStyle {
 
     static var horizontalLine: some View {
         Rectangle().fill(Theme.border).frame(height: 1).accessibilityHidden(true)
+    }
+
+    /// Décalage d'un en-tête sorti par le haut de la page.
+    nonisolated static func stickyOffset(_ proxy: GeometryProxy) -> CGFloat {
+        max(0, -proxy.frame(in: .scrollView(axis: .vertical)).minY)
     }
 
     /// Aujourd'hui légèrement teinté, week-end gris très pâle.
@@ -100,9 +98,15 @@ private struct DayColumn: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            DayColumnHeader(day: day, single: single, onOpenDay: onOpenDay)
-                .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeaderHeight($0) }
-            PlanningTableStyle.horizontalLine
+            VStack(spacing: 0) {
+                DayColumnHeader(day: day, single: single, onOpenDay: onOpenDay)
+                PlanningTableStyle.horizontalLine
+            }
+            .background(PlanningTableStyle.background(day))
+            .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { onHeaderHeight($0) }
+            // Collant : l'en-tête suit le haut visible de la page, dans sa colonne, donc toujours aligné avec elle.
+            .visualEffect { content, proxy in content.offset(y: PlanningTableStyle.stickyOffset(proxy)) }
+            .zIndex(1)
             revisions
             if hasSlots {
                 PlanningTableStyle.horizontalLine
