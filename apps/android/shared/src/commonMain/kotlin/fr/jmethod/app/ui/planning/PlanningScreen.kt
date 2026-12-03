@@ -71,6 +71,14 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
+import fr.jmethod.app.ui.components.LocalContentWidth
 import fr.jmethod.app.domain.FrenchDates
 import fr.jmethod.app.domain.PlanningMode
 import fr.jmethod.app.domain.PlanningModel
@@ -109,60 +117,94 @@ fun PlanningScreen(
     val days = state.model.days
     val wide = fr.jmethod.app.ui.components.LocalWindowLayout.current.wide
     val listState = rememberLazyListState()
-    ScrollbarBox(listState, Modifier.fillMaxSize(), barPadding = contentPadding) {
-    LazyColumn(
-            state = listState,
-            contentPadding = screenPadding(contentPadding, 24.dp),
-            verticalArrangement = Arrangement.spacedBy(JSpacing.m),
-        ) {
-            if (wide) {
-                // Paysage ou grand écran : en-tête compact sur deux lignes, qui défile avec le contenu.
-                item(key = "header") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
-                        Text("Planning", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
-                        ModeSelector(mode, viewModel::setMode, Modifier.weight(1f))
-                        TodayButton(viewModel)
-                    }
-                }
-                item(key = "navigation") {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
-                        PeriodNavigation(state.model.period, viewModel, Modifier.weight(1f))
-                        Filters(state, viewModel, Modifier.weight(1f))
-                    }
-                }
-            } else {
-                item(key = "header") {
-                    ScreenHeader("Planning", "Les matières, les étapes et les séances à revoir.") { TodayButton(viewModel) }
-                }
-                item(key = "mode") { ModeSelector(mode, viewModel::setMode) }
-                item(key = "navigation") { PeriodNavigation(state.model.period, viewModel) }
-                item(key = "filters") { Filters(state, viewModel) }
+    // Texte très agrandi : la liste par jour reste plus lisible qu’un tableau.
+    val table = LocalDensity.current.fontScale <= 1.3f
+    // Le corps touche l’en-tête collant : pas d’espacement automatique entre les éléments du tableau.
+    val joined = table && mode != PlanningMode.MONTH
+    val gap = if (joined) Modifier.padding(bottom = JSpacing.m) else Modifier
+    val largeMonth = table && LocalContentWidth.current >= 720.dp
+    var openEvent by rememberSaveable { mutableStateOf<String?>(null) }
+    days.flatMap { it.events }.firstOrNull { it.id == openEvent }?.let { line ->
+        EventSheet(line, onAdd = { openEvent = null; onAddCourseFrom(line.event) }, onDismiss = { openEvent = null })
+    }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        val direction = LocalLayoutDirection.current
+        val screen = screenPadding(contentPadding, 24.dp)
+        val metrics = planningTableMetrics(maxWidth - screen.calculateStartPadding(direction) - screen.calculateEndPadding(direction), days.size.coerceAtMost(7))
+        val horizontal = rememberScrollState()
+        val columnPx = with(LocalDensity.current) { metrics.column.roundToPx() }
+        // Tableau plus large que l’écran : la colonne d’aujourd’hui, ou du jour choisi, d’abord.
+        var recenter by remember { mutableStateOf(0) }
+        LaunchedEffect(mode, days.first().date, columnPx, recenter) {
+            if (mode == PlanningMode.WEEK) {
+                val column = days.indexOfFirst { it.isToday }.takeIf { it >= 0 } ?: days.indexOfFirst { it.date == selection.date.toString() }
+                horizontal.scrollTo((columnPx * column).coerceAtLeast(0))
             }
-            if (!state.hasCourses) {
-                item(key = "no-course") { NoCourseCard(onCreateCourse) }
-            }
-            when (mode) {
-                PlanningMode.MONTH -> {
-                    item(key = "grid") { MonthGrid(days, state.today) { viewModel.openDay(LocalDate.parse(it)) } }
-                    val withContent = days.filter { it.tiles.isNotEmpty() || it.events.isNotEmpty() }
-                    if (withContent.isEmpty()) {
-                        item(key = "month-empty") {
-                            Text("Aucune séance prévue ce mois-ci.", style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600,
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = TextAlign.Center)
+        }
+        ScrollbarBox(listState, Modifier.fillMaxSize(), barPadding = contentPadding) {
+            LazyColumn(
+                state = listState,
+                contentPadding = screen,
+                verticalArrangement = if (joined) Arrangement.Top else Arrangement.spacedBy(JSpacing.m),
+            ) {
+                if (wide) {
+                    // Paysage ou grand écran : en-tête compact sur deux lignes, qui défile avec le contenu.
+                    item(key = "header") {
+                        Row(gap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
+                            Text("Planning", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
+                            ModeSelector(mode, viewModel::setMode, Modifier.weight(1f))
+                            TodayButton { viewModel.goToToday(); recenter++ }
                         }
                     }
-                    items(withContent, key = { it.date }) { day -> DaySection(day, mode, onOpenRevision, onAddCourseFrom) }
+                    item(key = "navigation") {
+                        Row(gap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
+                            PeriodNavigation(state.model.period, viewModel, Modifier.weight(1f))
+                            Filters(state, viewModel, Modifier.weight(1f))
+                        }
+                    }
+                } else {
+                    item(key = "header") {
+                        Box(gap) { ScreenHeader("Planning", "Les matières, les étapes et les séances à revoir.") { TodayButton { viewModel.goToToday(); recenter++ } } }
+                    }
+                    item(key = "mode") { ModeSelector(mode, viewModel::setMode, gap) }
+                    item(key = "navigation") { PeriodNavigation(state.model.period, viewModel, gap) }
+                    item(key = "filters") { Filters(state, viewModel, gap) }
                 }
-                else -> items(days, key = { it.date }) { day -> DaySection(day, mode, onOpenRevision, onAddCourseFrom) }
+                if (!state.hasCourses) {
+                    item(key = "no-course") { Box(gap) { NoCourseCard(onCreateCourse) } }
+                }
+                when (mode) {
+                    PlanningMode.MONTH -> if (largeMonth) {
+                        item(key = "month-table") { PlanningMonthTable(days, { viewModel.openDay(LocalDate.parse(it)) }, onOpenRevision) }
+                    } else {
+                        item(key = "grid") { MonthGrid(days, state.today) { viewModel.openDay(LocalDate.parse(it)) } }
+                        val withContent = days.filter { it.tiles.isNotEmpty() || it.events.isNotEmpty() }
+                        if (withContent.isEmpty()) {
+                            item(key = "month-empty") {
+                                Text("Aucune séance prévue ce mois-ci.", style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600,
+                                    modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), textAlign = TextAlign.Center)
+                            }
+                        }
+                        items(withContent, key = { it.date }) { day -> DaySection(day, mode, onOpenRevision, onAddCourseFrom) }
+                    }
+                    else -> if (table) {
+                        stickyHeader(key = "table-header") {
+                            PlanningTableHeader(days, metrics, horizontal, if (mode == PlanningMode.WEEK) { date -> viewModel.openDay(LocalDate.parse(date)) } else null)
+                        }
+                        item(key = "table-body") { PlanningTableBody(days, metrics, horizontal, onOpenRevision) { openEvent = it.id } }
+                    } else {
+                        items(days, key = { it.date }) { day -> DaySection(day, mode, onOpenRevision, onAddCourseFrom) }
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun TodayButton(viewModel: PlanningViewModel) {
+private fun TodayButton(onClick: () -> Unit) {
     OutlinedButton(
-        onClick = viewModel::goToToday,
+        onClick = onClick,
         shape = JShapes.control,
         border = BorderStroke(1.dp, JColors.Slate200),
         colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),

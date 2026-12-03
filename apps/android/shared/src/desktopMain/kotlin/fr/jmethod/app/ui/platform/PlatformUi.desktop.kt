@@ -98,6 +98,10 @@ actual fun VerticalScrollbar(state: androidx.compose.foundation.ScrollState, mod
 actual fun VerticalScrollbar(state: androidx.compose.foundation.lazy.LazyListState, modifier: androidx.compose.ui.Modifier) =
     androidx.compose.foundation.VerticalScrollbar(androidx.compose.foundation.rememberScrollbarAdapter(state), modifier)
 
+@Composable
+actual fun HorizontalScrollbar(state: androidx.compose.foundation.ScrollState, modifier: androidx.compose.ui.Modifier) =
+    androidx.compose.foundation.HorizontalScrollbar(androidx.compose.foundation.rememberScrollbarAdapter(state), modifier)
+
 actual fun androidx.compose.ui.Modifier.escapeToBack(): androidx.compose.ui.Modifier = this.then(
     androidx.compose.ui.Modifier.onKeyEvent { event ->
         event.key == androidx.compose.ui.input.key.Key.Escape &&

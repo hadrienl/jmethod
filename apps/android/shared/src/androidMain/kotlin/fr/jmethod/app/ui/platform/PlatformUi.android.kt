@@ -52,4 +52,7 @@ actual fun VerticalScrollbar(state: androidx.compose.foundation.ScrollState, mod
 @Composable
 actual fun VerticalScrollbar(state: androidx.compose.foundation.lazy.LazyListState, modifier: androidx.compose.ui.Modifier) = Unit
 
+@Composable
+actual fun HorizontalScrollbar(state: androidx.compose.foundation.ScrollState, modifier: androidx.compose.ui.Modifier) = Unit
+
 actual fun androidx.compose.ui.Modifier.escapeToBack(): androidx.compose.ui.Modifier = this
