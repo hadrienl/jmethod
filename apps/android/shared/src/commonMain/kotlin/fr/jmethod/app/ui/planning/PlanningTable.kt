@@ -28,6 +28,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableFloatState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -48,6 +49,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import fr.jmethod.app.domain.FrenchDates
@@ -67,8 +69,16 @@ import fr.jmethod.app.ui.theme.tabular
 import java.time.LocalDate
 import kotlin.math.floor
 
-/** Mesures communes à l’en-tête et au corps du tableau, pour que les colonnes restent alignées. */
-internal class PlanningTableMetrics(val column: Dp, val row: Dp, val lesson: Dp)
+/**
+ * Mesures communes à l’en-tête et au corps du tableau, pour que les colonnes restent alignées.
+ * En dp de [density], qui porte le zoom : cases et textes grandissent ensemble.
+ */
+internal class PlanningTableMetrics(val density: Density, val columnPx: Int, private val spare: Int, val row: Dp, val lesson: Dp) {
+    /** Les pixels restants vont aux premières colonnes : le tableau remplit exactement la largeur, sans défiler. */
+    fun column(index: Int): Dp = with(density) { (columnPx + if (index < spare) 1 else 0).toDp() }
+
+    val total: Dp get() = with(density) { (columnPx * 7 + spare).toDp() }
+}
 
 internal val PlanningColumnMin = 104.dp
 
@@ -76,12 +86,21 @@ internal val PlanningColumnMin = 104.dp
 private const val MinRows = 4
 
 @Composable
-internal fun planningTableMetrics(width: Dp, days: Int): PlanningTableMetrics {
+internal fun planningTableMetrics(width: Dp, days: Int, zoom: Float = 1f): PlanningTableMetrics {
     val density = LocalDensity.current
     val scale = density.fontScale.coerceAtLeast(1f)
+    val zoomed = Density(density.density * zoom, density.fontScale)
     // Arrondi au pixel inférieur : sept colonnes ne doivent jamais dépasser d’un pixel et faire défiler.
-    val column = with(density) { floor((width - 2.dp).toPx() / days).toDp() }
-    return PlanningTableMetrics(maxOf(PlanningColumnMin, column), 88.dp * scale, 48.dp * scale)
+    val available = with(density) { floor((width - 2.dp).toPx()) }
+    val fit = floor(available / days)
+    val base = maxOf(fit, with(density) { PlanningColumnMin.toPx() })
+    // Jamais plus étroit que l’écran : en dézoomant, seules la hauteur et le texte diminuent.
+    val column = floor(maxOf(fit, base * zoom)).toInt()
+    return PlanningTableMetrics(
+        zoomed, column, if (column == fit.toInt()) (available - fit * days).toInt() else 0, 88.dp * scale,
+        // Les cours Pronote gardent une hauteur confortable à toucher.
+        48.dp * scale / zoom.coerceAtMost(1f),
+    )
 }
 
 private val Line = JColors.Slate200
@@ -103,14 +122,21 @@ private fun spokenDay(day: PlanningModel.Day) = "${day.accessibilityHeading.sent
 
 /** En-tête des jours, qui reste visible pendant le défilement. */
 @Composable
-internal fun PlanningTableHeader(days: List<PlanningModel.Day>, metrics: PlanningTableMetrics, horizontal: ScrollState, onOpenDay: ((String) -> Unit)?) {
+internal fun PlanningTableHeader(
+    days: List<PlanningModel.Day>,
+    metrics: PlanningTableMetrics,
+    horizontal: ScrollState,
+    pull: MutableFloatState,
+    onMove: (Int) -> Unit,
+    onOpenDay: ((String) -> Unit)?,
+) {
     val shape = RoundedCornerShape(topStart = TableCorner, topEnd = TableCorner)
     Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).clip(shape).background(Color.White).border(1.dp, Line, shape).padding(1.dp)) {
-        Row(Modifier.weight(1f).horizontalScroll(horizontal)) {
-            days.forEach { day ->
+        Row(Modifier.weight(1f).dragDays(horizontal, pull, onMove).followPull(pull).horizontalScroll(horizontal, enabled = false)) {
+            days.forEachIndexed { index, day ->
                 val date = LocalDate.parse(day.date)
                 Column(
-                    Modifier.width(metrics.column)
+                    Modifier.width(metrics.column(index))
                         .let { if (onOpenDay != null) it.clickable(onClickLabel = "Voir ce jour") { onOpenDay(day.date) } else it }
                         .heightIn(min = 56.dp)
                         .clearAndSetSemantics {
@@ -143,6 +169,7 @@ internal fun PlanningTableBody(
     days: List<PlanningModel.Day>,
     metrics: PlanningTableMetrics,
     horizontal: ScrollState,
+    pull: MutableFloatState,
     onOpenRevision: (String) -> Unit,
     onOpenEvent: (PlanningModel.EventLine) -> Unit,
 ) {
@@ -150,11 +177,11 @@ internal fun PlanningTableBody(
     val lessons = days.maxOf { it.events.size }
     val shape = RoundedCornerShape(bottomStart = TableCorner, bottomEnd = TableCorner)
     Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, Line, shape).padding(1.dp)) {
-        Row(Modifier.horizontalScroll(horizontal)) {
+        Row(Modifier.followPull(pull).horizontalScroll(horizontal)) {
             days.forEachIndexed { index, day ->
                 val weekend = LocalDate.parse(day.date).dayOfWeek.value >= 6
                 Column(
-                    Modifier.width(metrics.column)
+                    Modifier.width(metrics.column(index))
                         .background(if (day.isToday) JColors.Violet50 else if (weekend) JColors.Slate50 else Color.White)
                         .drawBehind {
                             if (index > 0) drawLine(Line, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx())
@@ -278,60 +305,71 @@ private fun Detail(label: String, value: String?) {
 
 /** Mois en grand tableau : les J dans leur case, « +n » ouvre le jour. */
 @Composable
-internal fun PlanningMonthTable(days: List<PlanningModel.Day>, onOpenDay: (String) -> Unit, onOpenRevision: (String) -> Unit) {
+internal fun PlanningMonthTable(
+    days: List<PlanningModel.Day>,
+    metrics: PlanningTableMetrics,
+    horizontal: ScrollState,
+    pull: MutableFloatState,
+    onMove: (Int) -> Unit,
+    onOpenDay: (String) -> Unit,
+    onOpenRevision: (String) -> Unit,
+) {
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
     val shape = RoundedCornerShape(TableCorner)
-    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, Line, shape)) {
-        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-            days.take(7).forEach { day ->
+    Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, Line, shape).padding(1.dp)) {
+        Row(Modifier.fillMaxWidth().dragDays(horizontal, pull, onMove).followPull(pull).horizontalScroll(horizontal, enabled = false).clearAndSetSemantics {}) {
+            days.take(7).forEachIndexed { index, day ->
                 Text(FrenchDates.weekdayShortDay(LocalDate.parse(day.date)).substringBefore(' ').sentenceCase(), style = MaterialTheme.typography.labelMedium, color = JColors.Slate600,
-                    textAlign = TextAlign.Center, modifier = Modifier.weight(1f).padding(vertical = JSpacing.s))
+                    textAlign = TextAlign.Center, modifier = Modifier.width(metrics.column(index)).padding(vertical = JSpacing.s))
             }
         }
-        days.chunked(7).forEach { week ->
-            HorizontalDivider(color = Line)
-            Row(Modifier.fillMaxWidth()) {
-                week.forEach { day ->
-                    val outside = day.outsideMonth == true
-                    Column(
-                        Modifier.weight(1f).height((if (week.any { it.tiles.size > 3 }) 176.dp else 148.dp) * scale)
-                            .background(if (day.isToday) JColors.Violet50 else if (outside) JColors.Slate50 else Color.White)
-                            .drawBehind { drawLine(Line, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx()) }
-                            .padding(3.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Row(
-                            Modifier.fillMaxWidth().height(28.dp * scale).clip(JShapes.badge).clickable(onClickLabel = "Voir ce jour") { onOpenDay(day.date) }
-                                .clearAndSetSemantics {
-                                    contentDescription = spokenDay(day)
-                                    role = Role.Button
-                                    onClick("Voir ce jour") { onOpenDay(day.date); true }
-                                },
-                            verticalAlignment = Alignment.CenterVertically,
+        Column(Modifier.followPull(pull).horizontalScroll(horizontal)) {
+            days.chunked(7).forEach { week ->
+                HorizontalDivider(Modifier.width(metrics.total), color = Line)
+                Row {
+                    week.forEachIndexed { index, day ->
+                        val outside = day.outsideMonth == true
+                        Column(
+                            Modifier.width(metrics.column(index)).height((if (week.any { it.tiles.size > 3 }) 176.dp else 148.dp) * scale)
+                                .background(if (day.isToday) JColors.Violet50 else if (outside) JColors.Slate50 else Color.White)
+                                .drawBehind { drawLine(Line, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx()) }
+                                .padding(3.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
                         ) {
-                            Text(
-                                "${LocalDate.parse(day.date).dayOfMonth}", style = MaterialTheme.typography.labelLarge.tabular(), fontWeight = FontWeight.Bold,
-                                color = if (day.isToday) Color.White else if (outside) JColors.Slate500 else JColors.Slate900,
-                                modifier = Modifier.clip(CircleShape).background(if (day.isToday) JColors.Violet700 else Color.Transparent).padding(horizontal = 7.dp, vertical = 1.dp),
-                            )
-                        }
-                        day.tiles.take(3).forEach { tile -> MonthChip(tile, day, Modifier.fillMaxWidth().height(34.dp * scale), onOpenRevision) }
-                        if (day.tiles.size > 3) {
-                            Text(
-                                "+${day.tiles.size - 3}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = JColors.Violet800, textAlign = TextAlign.Center,
-                                modifier = Modifier.fillMaxWidth().height(28.dp * scale).clip(JShapes.badge).clickable { onOpenDay(day.date) }
+                            Row(
+                                Modifier.fillMaxWidth().height(28.dp * scale).clip(JShapes.badge).clickable(onClickLabel = "Voir ce jour") { onOpenDay(day.date) }
                                     .clearAndSetSemantics {
-                                        val more = day.tiles.size - 3
-                                        contentDescription = "${if (more == 1) "1 autre séance" else "$more autres séances"}, ${day.accessibilityHeading}"
+                                        contentDescription = spokenDay(day)
                                         role = Role.Button
                                         onClick("Voir ce jour") { onOpenDay(day.date); true }
-                                    }.padding(top = 4.dp),
-                            )
+                                    },
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    "${LocalDate.parse(day.date).dayOfMonth}", style = MaterialTheme.typography.labelLarge.tabular(), fontWeight = FontWeight.Bold,
+                                    color = if (day.isToday) Color.White else if (outside) JColors.Slate500 else JColors.Slate900,
+                                    modifier = Modifier.clip(CircleShape).background(if (day.isToday) JColors.Violet700 else Color.Transparent).padding(horizontal = 7.dp, vertical = 1.dp),
+                                )
+                            }
+                            day.tiles.take(3).forEach { tile -> MonthChip(tile, day, Modifier.fillMaxWidth().height(34.dp * scale), onOpenRevision) }
+                            if (day.tiles.size > 3) {
+                                Text(
+                                    "+${day.tiles.size - 3}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = JColors.Violet800, textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth().height(28.dp * scale).clip(JShapes.badge).clickable { onOpenDay(day.date) }
+                                        .clearAndSetSemantics {
+                                            val more = day.tiles.size - 3
+                                            contentDescription = "${if (more == 1) "1 autre séance" else "$more autres séances"}, ${day.accessibilityHeading}"
+                                            role = Role.Button
+                                            onClick("Voir ce jour") { onOpenDay(day.date); true }
+                                        }.padding(top = 4.dp),
+                                )
+                            }
                         }
                     }
                 }
             }
         }
+        if (horizontal.maxValue in 1 until Int.MAX_VALUE) HorizontalScrollbar(horizontal, Modifier.fillMaxWidth())
     }
 }
 

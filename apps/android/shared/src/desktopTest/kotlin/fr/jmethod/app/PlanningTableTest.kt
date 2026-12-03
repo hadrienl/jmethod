@@ -1,5 +1,23 @@
 package fr.jmethod.app
 
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performMouseInput
+import androidx.compose.ui.test.performMultiModalInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.pinch
+import fr.jmethod.app.ui.planning.PlanningZoom
+import fr.jmethod.app.ui.planning.PlanningZoomControl
+import fr.jmethod.app.ui.planning.planningZoomGestures
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -27,6 +45,7 @@ import fr.jmethod.app.ui.planning.PlanningTableBody
 import fr.jmethod.app.ui.planning.PlanningTableHeader
 import fr.jmethod.app.ui.planning.planningTableMetrics
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.LocalDate
 
@@ -62,8 +81,9 @@ class PlanningTableTest {
                 Column(Modifier.width(width)) {
                     val scroll = rememberScrollState()
                     val metrics = planningTableMetrics(width, 7)
-                    PlanningTableHeader(week, metrics, scroll) { opened += it }
-                    PlanningTableBody(week, metrics, scroll, { opened += it }, { opened += it.id })
+                    val pull = remember { mutableFloatStateOf(0f) }
+                    PlanningTableHeader(week, metrics, scroll, pull, {}) { opened += it }
+                    PlanningTableBody(week, metrics, scroll, pull, { opened += it }, { opened += it.id })
                 }
             }
             onNodeWithContentDescription("lundi 30 novembre, J1 a").assertHeightIsAtLeast(48.dp).performClick()
@@ -81,11 +101,80 @@ class PlanningTableTest {
         val opened = mutableListOf<String>()
         val month = listOf(day(monday, ('a'..'e').map { tile("$it") })) + (1L..6L).map { day(monday.plusDays(it)) }
         runComposeUiTest {
-            setContent { Column(Modifier.width(1000.dp)) { PlanningMonthTable(month, { opened += it }, { opened += it }) } }
+            setContent { Column(Modifier.width(1000.dp)) { PlanningMonthTable(month, planningTableMetrics(1000.dp, 7), rememberScrollState(), remember { mutableFloatStateOf(0f) }, {}, { opened += it }, { opened += it }) } }
             onNodeWithContentDescription("lundi 30 novembre, J1 c").performClick()
             assertEquals(0, onAllNodesWithContentDescription("lundi 30 novembre, J1 d").fetchSemanticsNodes().size)
             onNodeWithContentDescription("2 autres séances, lundi 30 novembre").performClick()
         }
         assertEquals(listOf("c", "2026-11-30"), opened)
+    }
+
+    /** Barre des jours glissée à la souris : défile, puis change de période en bout de course. */
+    @Test fun draggingTheDayBarScrollsThenChangesPeriod() {
+        val moves = mutableListOf<Int>()
+        val opened = mutableListOf<String>()
+        lateinit var scroll: ScrollState
+        runComposeUiTest {
+            setContent {
+                Column(Modifier.width(358.dp).testTag("bar")) {
+                    scroll = rememberScrollState()
+                    PlanningTableHeader(week, planningTableMetrics(358.dp, 7), scroll, remember { mutableFloatStateOf(0f) }, { moves += it }) { opened += it }
+                }
+            }
+            fun drag(distance: Float) {
+                onNodeWithTag("bar").performMouseInput {
+                    moveTo(center); press()
+                    repeat(20) { moveBy(Offset(distance / 20, 0f)) }
+                    advanceEventTime(500)
+                    moveBy(Offset.Zero); release()
+                }
+                waitForIdle()
+            }
+            drag(-150f)
+            assertTrue("${scroll.value}", scroll.value in 100..160)
+            assertEquals(emptyList<Int>(), moves)
+            // Vers la droite : revient au début, sans changer de semaine.
+            drag(170f)
+            assertEquals(0, scroll.value)
+            assertEquals(emptyList<Int>(), moves)
+            drag(170f)
+            assertEquals(listOf(-1), moves)
+            repeat(3) { drag(-170f) }
+            drag(-170f)
+            assertEquals(1, moves.last())
+        }
+        assertEquals(emptyList<String>(), opened)
+    }
+
+    @Test fun zoomStepsAndLimits() {
+        assertEquals(listOf(1.2f, 0.8f, 1.2f, 1f, 2f, 0.8f), listOf(
+            PlanningZoom.step(1f, 1), PlanningZoom.step(1f, -1), PlanningZoom.step(1.07f, 1), PlanningZoom.step(1.07f, -1), PlanningZoom.step(2f, 1), PlanningZoom.step(0.8f, -1),
+        ))
+        assertEquals(PlanningZoom.MAX, PlanningZoom.clamp(9f))
+        var zoom = 0.8f
+        val notches = List(6) { PlanningZoom.step(zoom, 1).also { zoom = it } }
+        assertEquals(listOf(1f, 1.2f, 1.4f, 1.6f, 1.8f, 2f), notches)
+    }
+
+    @Test fun zoomButtonsWheelAndPinch() {
+        var zoom by mutableStateOf(1f)
+        runComposeUiTest {
+            setContent {
+                Column(Modifier.width(600.dp).height(200.dp).testTag("zone").planningZoomGestures(zoom) { zoom = it }) { PlanningZoomControl(zoom, { zoom = it }) }
+            }
+            onNodeWithContentDescription("Zoom avant").performClick()
+            assertEquals(1.2f, zoom)
+            onNodeWithContentDescription("Zoom, 120 %, revenir à 100 %").performClick()
+            assertEquals(1f, zoom)
+            onNodeWithContentDescription("Zoom arrière").performClick()
+            assertEquals(0.8f, zoom)
+            onNodeWithTag("zone").performMouseInput { scroll(-3f) }
+            assertEquals("la molette seule ne zoome pas", 0.8f, zoom)
+            onNodeWithTag("zone").performMultiModalInput { key { keyDown(Key.CtrlLeft) }; mouse { scroll(-3f) }; key { keyUp(Key.CtrlLeft) } }
+            waitForIdle()
+            assertEquals("Ctrl + molette", 1.02f, zoom, 0.02f)
+            onNodeWithTag("zone").performTouchInput { pinch(percentOffset(0.45f, 0.8f), percentOffset(0.2f, 0.8f), percentOffset(0.55f, 0.8f), percentOffset(0.8f, 0.8f)) }
+            assertTrue("pincement : $zoom", zoom > 1.2f)
+        }
     }
 }

@@ -59,6 +59,13 @@ class PlanningViewModel(
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
+    private val _zoom = MutableStateFlow(1f)
+
+    /** Zoom du tableau, gardé tant que l’app est ouverte. */
+    val zoom: StateFlow<Float> = _zoom
+
+    fun setZoom(zoom: Float) = _zoom.update { PlanningZoom.clamp(zoom) }
+
     fun setMode(mode: PlanningMode) = selection.update { it.copy(mode = mode) }
     fun move(direction: Int) = selection.update { it.copy(date = PlanningModel.navigate(it.mode, it.date, direction)) }
     fun goToToday() = selection.update { it.copy(date = clock.today()) }

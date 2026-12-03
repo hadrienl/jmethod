@@ -75,7 +75,11 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import fr.jmethod.app.ui.components.LocalContentWidth
@@ -101,6 +105,7 @@ import fr.jmethod.app.ui.components.SurfaceCard
 import fr.jmethod.app.ui.components.screenPadding
 import fr.jmethod.app.ui.components.SubjectStripe
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 @Composable
 fun PlanningScreen(
@@ -123,23 +128,44 @@ fun PlanningScreen(
     val joined = table && mode != PlanningMode.MONTH
     val gap = if (joined) Modifier.padding(bottom = JSpacing.m) else Modifier
     val largeMonth = table && LocalContentWidth.current >= 720.dp
+    // Le zoom ne concerne que le tableau (pas la liste en très grand texte ni le mois compact).
+    val shown = joined || (largeMonth && mode == PlanningMode.MONTH)
+    val zoom by viewModel.zoom.collectAsState()
+    val zoomInline = LocalContentWidth.current >= 900.dp
     var openEvent by rememberSaveable { mutableStateOf<String?>(null) }
     days.flatMap { it.events }.firstOrNull { it.id == openEvent }?.let { line ->
         EventSheet(line, onAdd = { openEvent = null; onAddCourseFrom(line.event) }, onDismiss = { openEvent = null })
     }
-    BoxWithConstraints(Modifier.fillMaxSize()) {
+    BoxWithConstraints(Modifier.fillMaxSize().then(if (shown) Modifier.planningZoomGestures(zoom, viewModel::setZoom) else Modifier)) {
         val direction = LocalLayoutDirection.current
         val screen = screenPadding(contentPadding, 24.dp)
-        val metrics = planningTableMetrics(maxWidth - screen.calculateStartPadding(direction) - screen.calculateEndPadding(direction), days.size.coerceAtMost(7))
+        val metrics = planningTableMetrics(maxWidth - screen.calculateStartPadding(direction) - screen.calculateEndPadding(direction), days.size.coerceAtMost(7), if (shown) zoom else 1f)
         val horizontal = rememberScrollState()
-        val columnPx = with(LocalDensity.current) { metrics.column.roundToPx() }
-        // Tableau plus large que l’écran : la colonne d’aujourd’hui, ou du jour choisi, d’abord.
+        val pull = remember { mutableFloatStateOf(0f) }
         var recenter by remember { mutableStateOf(0) }
-        LaunchedEffect(mode, days.first().date, columnPx, recenter) {
-            if (mode == PlanningMode.WEEK) {
-                val column = days.indexOfFirst { it.isToday }.takeIf { it >= 0 } ?: days.indexOfFirst { it.date == selection.date.toString() }
-                horizontal.scrollTo((columnPx * column).coerceAtLeast(0))
+        // Après un glissement vers la période voisine : 1 arrive au début, -1 à la fin.
+        var landing by remember { mutableStateOf(0) }
+        val onMove: (Int) -> Unit = { direction -> landing = direction; viewModel.move(direction) }
+        // Tableau plus large que l’écran : la colonne d’aujourd’hui, ou du jour choisi, d’abord.
+        LaunchedEffect(mode, days.first().date, recenter) {
+            // La largeur du nouveau tableau n’est connue qu’après sa mise en page.
+            if (horizontal.maxValue != Int.MAX_VALUE) withFrameNanos {}
+            val arrival = landing
+            landing = 0
+            val column = days.indexOfFirst { it.isToday }.takeIf { it >= 0 } ?: days.indexOfFirst { it.date == selection.date.toString() }
+            horizontal.scrollTo(if (arrival > 0) 0 else if (arrival < 0) horizontal.maxValue else metrics.columnPx * (column.coerceAtLeast(0) % 7))
+        }
+        // Zoom ou fenêtre redimensionnée : le centre reste en place.
+        val drawn = remember { mutableStateOf(mode to metrics.columnPx) }
+        LaunchedEffect(mode, metrics.columnPx) {
+            val (oldMode, old) = drawn.value
+            if (oldMode == mode && old != metrics.columnPx) {
+                val half = horizontal.viewportSize / 2f
+                val target = (horizontal.value + half) * metrics.columnPx / old - half
+                withFrameNanos {}
+                horizontal.scrollTo(target.roundToInt().coerceAtLeast(0))
             }
+            drawn.value = mode to metrics.columnPx
         }
         ScrollbarBox(listState, Modifier.fillMaxSize(), barPadding = contentPadding) {
             LazyColumn(
@@ -153,6 +179,7 @@ fun PlanningScreen(
                         Row(gap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
                             Text("Planning", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.ExtraBold, modifier = Modifier.semantics { heading() })
                             ModeSelector(mode, viewModel::setMode, Modifier.weight(1f))
+                            if (shown && zoomInline) PlanningZoomControl(zoom, viewModel::setZoom)
                             TodayButton { viewModel.goToToday(); recenter++ }
                         }
                     }
@@ -170,12 +197,17 @@ fun PlanningScreen(
                     item(key = "navigation") { PeriodNavigation(state.model.period, viewModel, gap) }
                     item(key = "filters") { Filters(state, viewModel, gap) }
                 }
+                if (shown && !(wide && zoomInline)) {
+                    item(key = "zoom") {
+                        Box(gap.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) { PlanningZoomControl(zoom, viewModel::setZoom) }
+                    }
+                }
                 if (!state.hasCourses) {
                     item(key = "no-course") { Box(gap) { NoCourseCard(onCreateCourse) } }
                 }
                 when (mode) {
                     PlanningMode.MONTH -> if (largeMonth) {
-                        item(key = "month-table") { PlanningMonthTable(days, { viewModel.openDay(LocalDate.parse(it)) }, onOpenRevision) }
+                        item(key = "month-table") { Zoomed(metrics) { PlanningMonthTable(days, metrics, horizontal, pull, onMove, { viewModel.openDay(LocalDate.parse(it)) }, onOpenRevision) } }
                     } else {
                         item(key = "grid") { MonthGrid(days, state.today) { viewModel.openDay(LocalDate.parse(it)) } }
                         val withContent = days.filter { it.tiles.isNotEmpty() || it.events.isNotEmpty() }
@@ -189,9 +221,11 @@ fun PlanningScreen(
                     }
                     else -> if (table) {
                         stickyHeader(key = "table-header") {
-                            PlanningTableHeader(days, metrics, horizontal, if (mode == PlanningMode.WEEK) { date -> viewModel.openDay(LocalDate.parse(date)) } else null)
+                            Zoomed(metrics) {
+                                PlanningTableHeader(days, metrics, horizontal, pull, onMove, if (mode == PlanningMode.WEEK) { date -> viewModel.openDay(LocalDate.parse(date)) } else null)
+                            }
                         }
-                        item(key = "table-body") { PlanningTableBody(days, metrics, horizontal, onOpenRevision) { openEvent = it.id } }
+                        item(key = "table-body") { Zoomed(metrics) { PlanningTableBody(days, metrics, horizontal, pull, onOpenRevision) { openEvent = it.id } } }
                     } else {
                         items(days, key = { it.date }) { day -> DaySection(day, mode, onOpenRevision, onAddCourseFrom) }
                     }
@@ -200,6 +234,10 @@ fun PlanningScreen(
         }
     }
 }
+
+/** Densité du tableau : le zoom agrandit cases et textes, pas le reste de l’écran. */
+@Composable
+private fun Zoomed(metrics: PlanningTableMetrics, content: @Composable () -> Unit) = CompositionLocalProvider(LocalDensity provides metrics.density, content = content)
 
 @Composable
 private fun TodayButton(onClick: () -> Unit) {
