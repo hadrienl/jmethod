@@ -28,6 +28,7 @@ import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.runDesktopComposeUiTest
+import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -40,6 +41,7 @@ import fr.jmethod.app.model.Phase
 import fr.jmethod.app.model.Revision
 import fr.jmethod.app.model.RevisionStatus
 import fr.jmethod.app.ui.components.LocalContentWidth
+import fr.jmethod.app.ui.components.LocalScreenGutter
 import fr.jmethod.app.ui.components.LocalWindowLayout
 import fr.jmethod.app.ui.components.WindowLayout
 import fr.jmethod.app.ui.planning.PlanningScreen
@@ -52,6 +54,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.StandardTestDispatcher
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -96,16 +99,18 @@ class PlanningScreenTest {
     }
 
     private var width by mutableStateOf(1040.dp)
+    private val week = LocalDate.parse("2026-12-03")
 
-    private fun planning(content: Dp = 1040.dp, window: Dp = 1280.dp, top: Dp = 0.dp, density: Float = 1f, height: Dp = 600.dp, block: DesktopComposeUiTest.() -> Unit) {
+    private fun planning(content: Dp = 1040.dp, window: Dp = 1280.dp, top: Dp = 0.dp, density: Float = 1f, height: Dp = 600.dp, gutter: Dp = 0.dp, block: DesktopComposeUiTest.() -> Unit) {
         seed()
         width = content
-        runDesktopComposeUiTest((1300 * density).toInt(), (900 * density).toInt()) {
+        // Répartiteur différé, comme l’app : les effets passent après la mise en page.
+        runDesktopComposeUiTest((1800 * density).toInt(), (900 * density).toInt(), effectContext = StandardTestDispatcher()) {
             setContent {
                 val state by viewModel.uiState.collectAsState()
                 CompositionLocalProvider(
                     LocalDensity provides Density(density), LocalPlatform provides platform,
-                    LocalWindowLayout provides WindowLayout(window, 820.dp), LocalContentWidth provides width,
+                    LocalWindowLayout provides WindowLayout(window, 820.dp), LocalContentWidth provides width, LocalScreenGutter provides gutter,
                 ) {
                     JMethodTheme {
                         Box(Modifier.size(width, height)) {
@@ -119,6 +124,9 @@ class PlanningScreenTest {
             block()
         }
     }
+
+    /** En pixels : les bornes en dp suivent la densité zoomée du nœud. */
+    private fun DesktopComposeUiTest.left(label: String): Float = day(label).fetchSemanticsNode().positionInRoot.x
 
     private fun DesktopComposeUiTest.day(label: String): SemanticsNodeInteraction = onAllNodesWithContentDescription(label, substring = true).onFirst()
 
@@ -200,5 +208,55 @@ class PlanningScreenTest {
         onNodeWithText("Semaine").performClick()
         waitForIdle()
         assertTrue(day("Lundi 30 novembre").getUnclippedBoundsInRoot().left >= 0.dp)
+    }
+
+    /** Au bout à droite, dézoomer garde dimanche à l’écran. */
+    @Test fun zoomingOutKeepsTheCentre() = planning {
+        viewModel.setZoom(2f)
+        waitForIdle()
+        repeat(6) { day("Jeudi 3 décembre").performTouchInput { swipeLeft(centerX, centerX - 90f, 200) }; waitForIdle() }
+        val end = left("Dimanche 6 décembre")
+        assertTrue("dimanche à $end", end < 760f)
+        // Au bout du tableau, le bord droit reste celui de l’écran : dimanche ne sort jamais.
+        for (zoom in listOf(1.8f, 1.4f)) {
+            viewModel.setZoom(zoom)
+            waitForIdle()
+            val sunday = day("Dimanche 6 décembre").fetchSemanticsNode()
+            assertEquals("zoom $zoom", 1023f, sunday.positionInRoot.x + sunday.size.width, 4f)
+        }
+        // Loin des bords, le milieu de jeudi (au centre de l’écran à 100 %) y reste.
+        viewModel.setZoom(1f)
+        waitForIdle()
+        for (zoom in listOf(1.6f, 2f, 1.2f)) {
+            viewModel.setZoom(zoom)
+            waitForIdle()
+            val thursday = day("Jeudi 3 décembre").fetchSemanticsNode()
+            assertEquals("zoom $zoom", 520f, thursday.positionInRoot.x + thursday.size.width / 2f, 6f)
+        }
+        assertEquals(week, viewModel.uiState.value!!.selection.date)
+    }
+
+    /** Le jour ouvert ne retient plus le tableau une fois le volet refermé. */
+    @Test fun openedDayIsForgotten() = planning {
+        viewModel.setZoom(2f)
+        waitForIdle()
+        day("jeudi 3 décembre, ").performClick()
+        mainClock.advanceTimeBy(1_500)
+        waitForIdle()
+        repeat(6) { day("Jeudi 3 décembre").performTouchInput { swipeLeft(centerX, centerX - 90f, 200) }; waitForIdle() }
+        val before = left("Dimanche 6 décembre")
+        assertTrue("dimanche à $before", before < 760f)
+        width = 1030.dp
+        waitForIdle()
+        // Recentré et colonnes un peu plus étroites : quelques pixels, pas un retour au jeudi.
+        assertEquals(before, left("Dimanche 6 décembre"), 25f)
+    }
+
+    /** Très grande fenêtre de largeur impaire : pas de barre de défilement pour un pixel. */
+    @Test fun oddWideWindowFits() = planning(1681.dp, 1761.dp, gutter = 120.5.dp) {
+        val sunday = day("Dimanche 6 décembre").getUnclippedBoundsInRoot()
+        val monday = day("Lundi 30 novembre").getUnclippedBoundsInRoot()
+        onNodeWithContentDescription("Zoom avant").assertIsDisplayed()
+        assertTrue("${monday.left} – ${sunday.right}", sunday.right - monday.left <= 1681.dp - 121.dp * 2 - 34.dp)
     }
 }

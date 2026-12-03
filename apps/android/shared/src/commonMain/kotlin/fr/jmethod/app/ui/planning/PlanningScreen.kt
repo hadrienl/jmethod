@@ -74,15 +74,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import fr.jmethod.app.ui.components.LocalContentWidth
 import fr.jmethod.app.ui.components.LocalWindowLayout
 import fr.jmethod.app.ui.platform.LocalPlatform
 import fr.jmethod.app.domain.FrenchDates
@@ -107,6 +108,7 @@ import fr.jmethod.app.ui.components.SurfaceCard
 import fr.jmethod.app.ui.components.screenPadding
 import fr.jmethod.app.ui.components.SubjectStripe
 import java.time.LocalDate
+import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 @Composable
@@ -135,7 +137,6 @@ fun PlanningScreen(
     val shown = joined || (largeMonth && mode == PlanningMode.MONTH)
     val zoom by viewModel.zoom.collectAsState()
     val touch = !LocalPlatform.current.isDesktop
-    val zoomInline = LocalContentWidth.current >= 900.dp
     var openEvent by rememberSaveable { mutableStateOf<String?>(null) }
     days.flatMap { it.events }.firstOrNull { it.id == openEvent }?.let { line ->
         EventSheet(line, onAdd = { openEvent = null; onAddCourseFrom(line.event) }, onDismiss = { openEvent = null })
@@ -143,7 +144,13 @@ fun PlanningScreen(
     BoxWithConstraints(Modifier.fillMaxSize().then(if (shown) Modifier.planningZoomGestures({ viewModel.zoom.value }, viewModel::setZoom) else Modifier)) {
         val direction = LocalLayoutDirection.current
         val screen = screenPadding(contentPadding, 24.dp)
-        val metrics = planningTableMetrics(maxWidth - screen.calculateStartPadding(direction) - screen.calculateEndPadding(direction), days.size.coerceAtMost(7), if (shown) zoom else 1f)
+        // Largeur lue ici seulement : le volet la change pendant la mise en page.
+        val zoomInline = maxWidth >= 900.dp
+        // Chaque marge est arrondie séparément au pixel, comme à la mise en page.
+        val tableWidth = with(LocalDensity.current) {
+            (constraints.maxWidth - screen.calculateStartPadding(direction).roundToPx() - screen.calculateEndPadding(direction).roundToPx()).toDp()
+        }
+        val metrics = planningTableMetrics(tableWidth, days.size.coerceAtMost(7), if (shown) zoom else 1f)
         val viewport = constraints.maxWidth
         val horizontal = rememberScrollState()
         val pull = remember { mutableFloatStateOf(0f) }
@@ -166,23 +173,27 @@ fun PlanningScreen(
             val column = days.indexOfFirst { it.date == selection.date.toString() }.coerceAtLeast(0) % 7
             horizontal.scrollTo(if (arrival > 0) 0 else if (arrival < 0) horizontal.maxValue else metrics.columnPx * column)
         }
-        // Zoom, fenêtre redimensionnée ou volet ouvert : le centre reste en place.
-        val drawn = remember { mutableStateOf(Triple(mode, metrics.columnPx, viewport)) }
-        LaunchedEffect(mode, metrics.columnPx, viewport) {
-            val (oldMode, oldColumn, oldViewport) = drawn.value
-            if (oldMode == mode && (oldColumn != metrics.columnPx || oldViewport != viewport)) {
-                val half = horizontal.viewportSize / 2f
-                val centre = (horizontal.value + half) * metrics.columnPx / oldColumn
-                withFrameNanos {}
-                val shownWidth = horizontal.viewportSize
-                var target = (centre - shownWidth / 2f).roundToInt()
-                if (oldViewport != viewport) openedDay?.let { day ->
-                    val start = metrics.columnPx * day
-                    target = target.coerceIn(minOf(start, maxOf(0, start + metrics.columnPx - shownWidth)), start)
-                }
-                horizontal.scrollTo(target.coerceAtLeast(0))
+        LaunchedEffect(openedDay) {
+            // Le volet s’ouvre aussitôt : au-delà, le jour ouvert ne doit plus déplacer le tableau.
+            if (openedDay != null) {
+                delay(1_000)
+                openedDay = null
             }
-            drawn.value = Triple(mode, metrics.columnPx, viewport)
+        }
+        // Zoom, fenêtre redimensionnée ou volet ouvert : le centre reste en place.
+        val anchor = remember { TableAnchor() }
+        remember(mode, metrics.columnPx, viewport) { Snapshot.withoutReadObservation { anchor.capture(mode, metrics.columnPx, viewport, horizontal) } }
+        LaunchedEffect(mode, metrics.columnPx, viewport) {
+            val centre = anchor.centre ?: return@LaunchedEffect
+            withFrameNanos {}
+            val shownWidth = horizontal.viewportSize
+            var target = (centre * metrics.columnPx - shownWidth / 2f).roundToInt()
+            if (anchor.resized) openedDay?.let { day ->
+                val start = metrics.columnPx * day
+                target = target.coerceIn(minOf(start, maxOf(0, start + metrics.columnPx - shownWidth)), start)
+            }
+            horizontal.scrollTo(target.coerceAtLeast(0))
+            anchor.applied()
         }
         // La marge du haut (bandeau, barre d’état) est hors de la liste : l’en-tête collant ne passe pas dessous.
         val top = contentPadding.calculateTopPadding()
@@ -251,6 +262,36 @@ fun PlanningScreen(
                 }
             }
         }
+    }
+}
+
+/**
+ * Centre du tableau, en colonnes, relevé pendant la composition : la mise en page qui suit borne déjà le défilement
+ * à la nouvelle largeur. Gardé tant qu’il n’est pas appliqué (pincement : une nouvelle taille à chaque image).
+ */
+private class TableAnchor {
+    private var mode: PlanningMode? = null
+    private var columnPx = 0
+    private var viewport = 0
+    var centre: Float? = null
+        private set
+    var resized = false
+        private set
+
+    fun capture(mode: PlanningMode, columnPx: Int, viewport: Int, horizontal: ScrollState) {
+        if (this.mode != mode) applied()
+        else {
+            if (centre == null) centre = (horizontal.value + horizontal.viewportSize / 2f) / this.columnPx
+            if (this.viewport != viewport) resized = true
+        }
+        this.mode = mode
+        this.columnPx = columnPx
+        this.viewport = viewport
+    }
+
+    fun applied() {
+        centre = null
+        resized = false
     }
 }
 
