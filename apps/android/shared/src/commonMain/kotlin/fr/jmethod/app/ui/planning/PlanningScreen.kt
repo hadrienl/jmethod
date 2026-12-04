@@ -81,6 +81,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -183,17 +185,22 @@ fun PlanningScreen(
         // Zoom, fenêtre redimensionnée ou volet ouvert : le centre reste en place.
         val anchor = remember { TableAnchor() }
         remember(mode, metrics.columnPx, viewport) { Snapshot.withoutReadObservation { anchor.capture(mode, metrics.columnPx, viewport, horizontal) } }
-        LaunchedEffect(mode, metrics.columnPx, viewport) {
-            val centre = anchor.centre ?: return@LaunchedEffect
-            withFrameNanos {}
-            val shownWidth = horizontal.viewportSize
-            var target = (centre * metrics.columnPx - shownWidth / 2f).roundToInt()
-            if (anchor.resized) openedDay?.let { day ->
-                val start = metrics.columnPx * day
-                target = target.coerceIn(minOf(start, maxOf(0, start + metrics.columnPx - shownWidth)), start)
+        // Un seul effet pour toute la vie du tableau : un pincement change la taille à chaque image, et un effet
+        // relancé à chaque fois ne s’appliquerait jamais avant la fin du geste.
+        val size by rememberUpdatedState(Triple(mode, metrics.columnPx, viewport))
+        LaunchedEffect(Unit) {
+            snapshotFlow { size }.collect { (_, columnPx, shown) ->
+                val centre = anchor.centre ?: return@collect
+                withFrameNanos {}
+                val shownWidth = horizontal.viewportSize
+                var target = (centre * columnPx - shownWidth / 2f).roundToInt()
+                if (anchor.resized) openedDay?.let { day ->
+                    val start = columnPx * day
+                    target = target.coerceIn(minOf(start, maxOf(0, start + columnPx - shownWidth)), start)
+                }
+                horizontal.scrollTo(target.coerceAtLeast(0))
+                anchor.applied(columnPx, shown)
             }
-            horizontal.scrollTo(target.coerceAtLeast(0))
-            anchor.applied()
         }
         // La marge du haut (bandeau, barre d’état) est hors de la liste : l’en-tête collant ne passe pas dessous.
         val top = contentPadding.calculateTopPadding()
@@ -292,6 +299,11 @@ private class TableAnchor {
     fun applied() {
         centre = null
         resized = false
+    }
+
+    /** Recalage fait pour cette taille ; si une autre est déjà arrivée, le même centre lui servira. */
+    fun applied(columnPx: Int, viewport: Int) {
+        if (columnPx == this.columnPx && viewport == this.viewport) applied()
     }
 }
 
