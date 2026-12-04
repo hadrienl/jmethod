@@ -46,3 +46,9 @@ Use synthetic shared protocol vectors for byte-level interoperability. Public In
 ## Desktop (Compose Desktop)
 
 No WebView and no QR flow: the desktop app signs in directly with the Pronote identifier and password (see `protocol-reference.md`, "Direct login by identifier and password"). Same read-only allowlist, same error 25 / error 8 / idle rules. « Rester connecté » stores school, account type, identifier and password in the macOS Keychain or in DPAPI-encrypted files under `%APPDATA%\J-Method\secrets`; a stored password is never revealable. Without « Rester connecté », the password stays in memory until the app closes.
+
+## School search and ENT sign-in (ticket #34)
+
+- School search by city or position, school root and instance information: `school-directory.md` (vectors `school-directory-vectors.json`, reference `school_directory_reference.py`).
+- Sign-in through the ENT or ÉduConnect on the official **mobile** page, with the `PronoteEntHook.js` asset and the existing token login: `ent-login.md`. Bridge names `jmethodEnt` (WebKit) and `JMethodEnt` (Android), separate from the QR bridge. Desktop uses a helper process on the system web engine (WebKit, WebView2), same document.
+- Texts: `sign-in-help.md`. The native Pronote form and the QR flow stay as they are; the QR flow, visible and without credentials, is the fallback when an ENT account requires double authentication.

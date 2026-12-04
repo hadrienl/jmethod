@@ -6,7 +6,7 @@ The native protocol implementations and synthetic compatibility vectors are base
 
 Upstream: https://github.com/bain3/pronotepy
 
-The Python package is an offline development/reference tool; it is not embedded in or required by either native app. No GPL-licensed Pawnote dependency is introduced. PRONOTE is a product of INDEX ÉDUCATION; this project is unofficial and is not endorsed by its publisher.
+The Python package is an offline development/reference tool; it is not embedded in or required by either native app. No GPL-licensed Pawnote dependency is introduced. The school search and ENT sign-in (ticket #34) were written from direct observation of the public endpoints and of the official Pronote mobile page; no code was taken from Papillon (GPL-3.0) or Pawnote 0.19+ (GPL-3.0-or-later). PRONOTE is a product of INDEX ÉDUCATION; this project is unofficial and is not endorsed by its publisher.
 
 The following notice is copied verbatim from the installed pronotepy 2.15.7 distribution:
 

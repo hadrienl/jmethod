@@ -1,0 +1,322 @@
+{
+  "comment": "Données synthétiques (aucun établissement réel). Règles : native/shared/school-directory.md. Distances en mètres, tolérance 1.",
+  "displayNames": [
+    {
+      "input": "COLLEGE JEAN-BAPTISTE DE LA SALLE",
+      "expected": "Collège Jean-Baptiste de la Salle"
+    },
+    {
+      "input": "LYCEE D'ALEMBERT",
+      "expected": "Lycée d'Alembert"
+    },
+    {
+      "input": "LYCÉE POLYVALENT LOUIS XIV",
+      "expected": "Lycée Polyvalent Louis XIV"
+    },
+    {
+      "input": "COLLEGE J.B. CLEMENT",
+      "expected": "Collège J.B. Clement"
+    },
+    {
+      "input": "Collège  des Exemples",
+      "expected": "Collège des Exemples"
+    },
+    {
+      "input": "ECOLE ET COLLEGE SAINT-EXEMPLE",
+      "expected": "École et Collège Saint-Exemple"
+    },
+    {
+      "input": "LYCEE  GENERAL ET TECHNOLOGIQUE DU PARC",
+      "expected": "Lycée General et Technologique du Parc"
+    }
+  ],
+  "roots": [
+    {
+      "input": "https://9990001X.index-education.net/pronote",
+      "expected": "https://9990001x.index-education.net/pronote"
+    },
+    {
+      "input": "https://9990002Y.index-education.net/pronote/",
+      "expected": "https://9990002y.index-education.net/pronote"
+    },
+    {
+      "input": "https://9990003z-1.index-education.net/ProNote/",
+      "expected": "https://9990003z-1.index-education.net/ProNote"
+    },
+    {
+      "input": "https://9990004a.index-education.net/9990004a/pronoteprimaire",
+      "expected": "https://9990004a.index-education.net/9990004a/pronoteprimaire"
+    },
+    {
+      "input": "https://9990005b.index-education.net/pronote/API/portail.html",
+      "expected": null
+    },
+    {
+      "input": "http://sco.lycee-exemple.ac-exemple.fr/pronote/",
+      "expected": null
+    },
+    {
+      "input": "https://9990006 c.index-education.net/pronote",
+      "expected": "https://9990006c.index-education.net/pronote"
+    },
+    {
+      "input": "http://9990007d.index-education.net/pronote",
+      "expected": "https://9990007d.index-education.net/pronote"
+    },
+    {
+      "input": "https://9990001x.index-education.net/pronote/eleve.html",
+      "expected": "https://9990001x.index-education.net/pronote"
+    },
+    {
+      "input": "https://9990008e.index-education.net/pronote",
+      "expected": "https://9990008e.index-education.net/pronote"
+    },
+    {
+      "input": "https://9990009f.index-education.net/pronote",
+      "expected": "https://9990009f.index-education.net/pronote"
+    },
+    {
+      "input": "https://9990010g.index-education.net",
+      "expected": "https://9990010g.index-education.net/pronote"
+    },
+    {
+      "input": "https://9990010g.index-education.net/pronote/mobile.parent.html?fd=1",
+      "expected": "https://9990010g.index-education.net/pronote"
+    },
+    {
+      "input": "ftp://9990010g.index-education.net/pronote",
+      "expected": null
+    }
+  ],
+  "distanceLabels": [
+    {
+      "meters": 0,
+      "expected": "< 1 km"
+    },
+    {
+      "meters": 999,
+      "expected": "< 1 km"
+    },
+    {
+      "meters": 1000,
+      "expected": "1,0 km"
+    },
+    {
+      "meters": 1049,
+      "expected": "1,0 km"
+    },
+    {
+      "meters": 1060,
+      "expected": "1,1 km"
+    },
+    {
+      "meters": 9940,
+      "expected": "9,9 km"
+    },
+    {
+      "meters": 9960,
+      "expected": "10 km"
+    },
+    {
+      "meters": 12400,
+      "expected": "12 km"
+    },
+    {
+      "meters": 19999,
+      "expected": "20 km"
+    }
+  ],
+  "geolocRequest": [
+    {
+      "lat": 48.8566,
+      "lon": 2.3522,
+      "body": "data=%7B%22nomFonction%22%3A%22geoLoc%22%2C%22lat%22%3A%2248.86%22%2C%22long%22%3A%222.35%22%7D"
+    },
+    {
+      "lat": 43.6045,
+      "lon": 1.444,
+      "body": "data=%7B%22nomFonction%22%3A%22geoLoc%22%2C%22lat%22%3A%2243.60%22%2C%22long%22%3A%221.44%22%7D"
+    },
+    {
+      "lat": -21.115141,
+      "lon": 55.536384,
+      "body": "data=%7B%22nomFonction%22%3A%22geoLoc%22%2C%22lat%22%3A%22-21.12%22%2C%22long%22%3A%2255.54%22%7D"
+    },
+    {
+      "lat": 45.0051,
+      "lon": -0.004,
+      "body": "data=%7B%22nomFonction%22%3A%22geoLoc%22%2C%22lat%22%3A%2245.01%22%2C%22long%22%3A%220.00%22%7D"
+    }
+  ],
+  "geolocResponses": [
+    {
+      "origin": {
+        "lat": 48.8566,
+        "lon": 2.3522
+      },
+      "raw": "[{\"url\": \"https:\\/\\/9990001X.index-education.net\\/pronote\", \"nomEtab\": \"COLLEGE DES TILLEULS\", \"lat\": \"48.860000001\", \"long\": \"2.360000002\", \"cp\": \"75004\"}, {\"url\": \"https:\\/\\/9990002Y.index-education.net\\/pronote\\/\", \"nomEtab\": \"LYCEE D'EXEMPLE\", \"lat\": \"48.900000000\", \"long\": \"2.300000000\", \"cp\": \"75017\"}, {\"url\": \"https:\\/\\/9990003z-1.index-education.net\\/ProNote\\/\", \"nomEtab\": \"COLLEGE ANNE FRANK\", \"lat\": \"48.800000000\", \"long\": \"2.400000000\", \"cp\": \"94200\"}, {\"url\": \"https:\\/\\/9990004a.index-education.net\\/9990004a\\/pronoteprimaire\", \"nomEtab\": \"ECOLE DU CENTRE\", \"lat\": \"48.856700000\", \"long\": \"2.352300000\", \"cp\": \"75001\"}, {\"url\": \"https:\\/\\/9990005b.index-education.net\\/pronote\\/API\\/portail.html\", \"nomEtab\": \"LYCEE DU PORTAIL\", \"lat\": \"48.870000000\", \"long\": \"2.340000000\", \"cp\": \"75009\"}, {\"url\": \"http:\\/\\/sco.lycee-exemple.ac-exemple.fr\\/pronote\\/\", \"nomEtab\": \"LYCEE ACADEMIQUE\", \"lat\": \"48.850000000\", \"long\": \"2.370000000\", \"cp\": \"75011\"}, {\"url\": \"https:\\/\\/9990006 c.index-education.net\\/pronote\", \"nomEtab\": \"COLLEGE AVEC ESPACE\", \"lat\": \"48.880000000\", \"long\": \"2.330000000\", \"cp\": \"75018\"}, {\"url\": \"http:\\/\\/9990007d.index-education.net\\/pronote\", \"nomEtab\": \"COLLEGE EN HTTP\", \"lat\": \"48.840000000\", \"long\": \"2.320000000\", \"cp\": \"75014\"}, {\"url\": \"https:\\/\\/9990001x.index-education.net\\/pronote\\/eleve.html\", \"nomEtab\": \"COLLEGE DES TILLEULS\", \"lat\": \"48.990000000\", \"long\": \"2.390000000\", \"cp\": \"75004\"}, {\"url\": \"https:\\/\\/9990008e.index-education.net\\/pronote\", \"nomEtab\": \"COLLEGE SANS POSITION\", \"lat\": \"\", \"long\": \"2.3\", \"cp\": \"75010\"}, {\"url\": \"https:\\/\\/9990009f.index-education.net\\/pronote\", \"nomEtab\": \"COLLEGE AMPERE\", \"lat\": \"48.860000001\", \"long\": \"2.360000002\", \"cp\": \"75004\"}]",
+      "expected": [
+        {
+          "name": "École du Centre",
+          "postcode": "75001",
+          "root": "https://9990004a.index-education.net/9990004a/pronoteprimaire",
+          "supported": true,
+          "distanceMeters": 13,
+          "distanceLabel": "< 1 km"
+        },
+        {
+          "name": "Collège Ampere",
+          "postcode": "75004",
+          "root": "https://9990009f.index-education.net/pronote",
+          "supported": true,
+          "distanceMeters": 685,
+          "distanceLabel": "< 1 km"
+        },
+        {
+          "name": "Collège des Tilleuls",
+          "postcode": "75004",
+          "root": "https://9990001x.index-education.net/pronote",
+          "supported": true,
+          "distanceMeters": 685,
+          "distanceLabel": "< 1 km"
+        },
+        {
+          "name": "Lycée Academique",
+          "postcode": "75011",
+          "root": null,
+          "supported": false,
+          "distanceMeters": 1495,
+          "distanceLabel": "1,5 km"
+        },
+        {
+          "name": "Lycée du Portail",
+          "postcode": "75009",
+          "root": null,
+          "supported": false,
+          "distanceMeters": 1737,
+          "distanceLabel": "1,7 km"
+        },
+        {
+          "name": "Collège en Http",
+          "postcode": "75014",
+          "root": "https://9990007d.index-education.net/pronote",
+          "supported": true,
+          "distanceMeters": 2993,
+          "distanceLabel": "3,0 km"
+        },
+        {
+          "name": "Collège Avec Espace",
+          "postcode": "75018",
+          "root": "https://9990006c.index-education.net/pronote",
+          "supported": true,
+          "distanceMeters": 3067,
+          "distanceLabel": "3,1 km"
+        },
+        {
+          "name": "Lycée d'Exemple",
+          "postcode": "75017",
+          "root": "https://9990002y.index-education.net/pronote",
+          "supported": true,
+          "distanceMeters": 6153,
+          "distanceLabel": "6,2 km"
+        },
+        {
+          "name": "Collège Anne Frank",
+          "postcode": "94200",
+          "root": "https://9990003z-1.index-education.net/ProNote",
+          "supported": true,
+          "distanceMeters": 7201,
+          "distanceLabel": "7,2 km"
+        }
+      ]
+    },
+    {
+      "origin": {
+        "lat": 48.8566,
+        "lon": 2.3522
+      },
+      "raw": "{}",
+      "expected": []
+    },
+    {
+      "origin": {
+        "lat": 48.8566,
+        "lon": 2.3522
+      },
+      "raw": "[]",
+      "expected": []
+    }
+  ],
+  "geolocInvalid": [
+    "{\"Erreur\":1}",
+    "\"texte\"",
+    "<html></html>"
+  ],
+  "cities": [
+    {
+      "raw": "{\"type\": \"FeatureCollection\", \"features\": [{\"type\": \"Feature\", \"geometry\": {\"type\": \"Point\", \"coordinates\": [2.3522, 48.8566]}, \"properties\": {\"label\": \"Exempleville\", \"name\": \"Exempleville\", \"postcode\": \"99001\", \"context\": \"99, Département d'Exemple, Région d'Exemple\", \"type\": \"municipality\"}}, {\"type\": \"Feature\", \"geometry\": {\"type\": \"Point\", \"coordinates\": [1.444, 43.6045]}, \"properties\": {\"label\": \"Exempleville-sur-Mer\", \"name\": \"Exempleville-sur-Mer\", \"postcode\": \"99100\", \"context\": \"99, Département d'Exemple\", \"type\": \"municipality\"}}, {\"type\": \"Feature\", \"geometry\": {\"type\": \"Point\", \"coordinates\": []}, \"properties\": {\"name\": \"Sans position\", \"postcode\": \"99200\"}}]}",
+      "expected": [
+        {
+          "name": "Exempleville",
+          "postcode": "99001",
+          "department": "Département d'Exemple",
+          "lat": 48.8566,
+          "lon": 2.3522
+        },
+        {
+          "name": "Exempleville-sur-Mer",
+          "postcode": "99100",
+          "department": "Département d'Exemple",
+          "lat": 43.6045,
+          "lon": 1.444
+        }
+      ]
+    }
+  ],
+  "instanceInfo": [
+    {
+      "raw": "{\"nomEtab\": \"COLLEGE DES TILLEULS\", \"version\": [2026, 2, 9], \"CAS\": {\"actif\": true, \"casURL\": \"https://cas.ent-exemple.invalid/cas\", \"jetonCAS\": \"SYNTHETIQUE0123456789ABCDEF\"}, \"espaces\": [{\"nom\": \"Espace Parents\", \"URL\": \"mobile.parent.html\", \"genreEspace\": 7}, {\"nom\": \"Espace Élèves\", \"URL\": \"mobile.eleve.html\", \"genreEspace\": 6, \"protocole\": \"daCAS\"}]}",
+      "expected": {
+        "name": "Collège des Tilleuls",
+        "ent": true,
+        "casToken": "SYNTHETIQUE0123456789ABCDEF",
+        "student": true,
+        "parent": true
+      }
+    },
+    {
+      "raw": "{\"nomEtab\": \"SITE D'EXEMPLE\", \"version\": [2026, 2, 9], \"CAS\": {\"actif\": false, \"casURL\": \"\"}, \"espaces\": [{\"nom\": \"Espace Élèves\", \"URL\": \"mobile.eleve.html\", \"genreEspace\": 6}]}",
+      "expected": {
+        "name": "Site d'Exemple",
+        "ent": false,
+        "casToken": null,
+        "student": true,
+        "parent": false
+      }
+    },
+    {
+      "raw": "{\"nomEtab\": \"LYCEE SANS ESPACES\", \"CAS\": {\"actif\": true, \"casURL\": \"https://cas.ent-exemple.invalid/cas\"}}",
+      "expected": {
+        "name": "Lycée Sans Espaces",
+        "ent": true,
+        "casToken": null,
+        "student": true,
+        "parent": true
+      }
+    },
+    {
+      "raw": "{\"version\": [2026, 2, 9]}",
+      "expected": {
+        "name": null,
+        "ent": null,
+        "casToken": null,
+        "student": true,
+        "parent": true
+      }
+    },
+    {
+      "raw": "<html>maintenance</html>",
+      "expected": null
+    }
+  ]
+}
