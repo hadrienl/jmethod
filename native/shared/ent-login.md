@@ -104,6 +104,24 @@ Entrée standard : **une** ligne JSON UTF-8, puis fermeture.
 - `visible` `false` : mode silencieux ; la fenêtre ne s'affiche que selon les règles ci-dessus.
 - Aucun secret en argument de ligne de commande (visible dans la liste des processus).
 
+Règles de la configuration, sinon `BAD_CONFIG` (champs inconnus ignorés, sauf `mode`). Les deux auxiliaires les rejouent depuis `apps/desktop-helpers/vectors.json` :
+
+| Champ | Règle |
+|---|---|
+| `version` | nombre 1 |
+| `nonce` | 16 à 128 caractères `[A-Za-z0-9_-]` |
+| `allowedOrigin` | `https://<sous-domaines>.index-education.net`, en minuscules, sans port ni chemin |
+| `url` | préfixe `allowedOrigin/`, page `mobile.(eleve\|parent).html`, requête permise, sans fragment ni espace, 2048 caractères au plus |
+| `uuid` | UUID 8-4-4-4-12 hexadécimal |
+| `casToken` | présent ; `null` ou 1 à 4096 caractères ASCII imprimables, sans espace, `"`, `,`, `;` ni `\` |
+| `dataDirectory` | présent ; `null` ou chemin absolu du système, sans caractère de contrôle, 1024 octets au plus |
+| `visible` | booléen |
+| `title` | 1 à 200 caractères, sans caractère de contrôle |
+| `script` | non vide, 256 Ko au plus |
+| `timeoutSeconds` | entier de 1 à 600 |
+
+**Effacement** : la ligne `{"mode":"clear"}`, seule (tout autre champ, ou un `mode` différent, donne `BAD_CONFIG`). Sans fenêtre, l'auxiliaire vide sa session conservée, écrit `{"type":"cleared"}` et sort avec 0. L'app l'envoie à la déconnexion, après avoir effacé `dataDirectory`, et une tentative attend la fin d'un effacement en cours. Sur macOS, cette session est le magasin WebKit de l'auxiliaire, que WebKit range sous `~/Library` et non dans `dataDirectory` ; sur Windows, il n'y a rien hors de `dataDirectory`.
+
 Sortie standard : des lignes JSON, la dernière étant terminale :
 
 ```json
@@ -112,8 +130,9 @@ Sortie standard : des lignes JSON, la dernière étant terminale :
 {"type":"token","login":"…","token":"…"}
 {"type":"error","code":"ENT_LOGIN_FAILED|LOGIN_TIMEOUT|AUTOMATION_FAILED|WEBVIEW_UNAVAILABLE|BAD_CONFIG"}
 {"type":"cancelled"}
+{"type":"cleared"}
 ```
 
-`ENT_LOGIN_FAILED` n'est pas terminal. L'auxiliaire applique lui-même les contrôles de message, la politique de navigation et les cookies décrits plus haut, puis sort (code 0) après une ligne terminale ; fermer la fenêtre vaut `cancelled`. Rien n'est écrit sur disque hors du dossier de données, ni sur la sortie d'erreur. L'app lit au plus 64 Ko, valide chaque ligne, tue l'auxiliaire au-delà de `timeoutSeconds` + 30 s et traite une sortie sans ligne terminale comme `AUTOMATION_FAILED`. Auxiliaire absent, non exécutable ou `WEBVIEW_UNAVAILABLE` (WebView2 absent) : seul le formulaire « J'ai un identifiant Pronote » est proposé.
+`progress` `visible` n'est écrit qu'à la révélation du mode silencieux ; `cleared` qu'en mode effacement. `ENT_LOGIN_FAILED` n'est pas terminal. L'auxiliaire applique lui-même les contrôles de message, la politique de navigation et les cookies décrits plus haut, puis sort (code 0) après une ligne terminale ; fermer la fenêtre vaut `cancelled`. Rien n'est écrit sur disque hors du dossier de données (sauf, sur macOS, le magasin WebKit), ni sur la sortie d'erreur. L'app lit au plus 64 Ko, valide chaque ligne, tue l'auxiliaire au-delà de `timeoutSeconds` + 30 s et traite une sortie sans ligne terminale comme `AUTOMATION_FAILED`. Auxiliaire absent, non exécutable ou `WEBVIEW_UNAVAILABLE` (WebView2 absent) : seul le formulaire « J'ai un identifiant Pronote » est proposé.
 
 Dossier de données : `~/Library/Application Support/J-Method/ent` (macOS), `%LOCALAPPDATA%\J-Method\ent` (Windows, ou `LocalState\ent` en MSIX).
