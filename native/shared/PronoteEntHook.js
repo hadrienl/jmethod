@@ -54,10 +54,20 @@
     return typeof value === 'string' && value.length >= min && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
   }
 
+  // Page « Identification impossible » : l'ENT a reconnu l'utilisateur, mais Pronote n'a pas de compte à son nom dans cet espace
+  // (souvent un parent dans l'espace Élève). La page propose un formulaire envoyé à l'établissement : l'app la remplace.
+  function accountNotFound() {
+    var body = document.body;
+    if (!body) return false;
+    var text = (body.textContent || '').replace(/\s+/g, ' ');
+    return text.indexOf('Identification impossible') !== -1 && /pas r\u00e9ussi \u00e0 vous identifier/i.test(text);
+  }
+
   function tick() {
     if (stopped) return;
     if (!trusted()) { stop(); return; }
     if (Date.now() - started > 600000) { send('error', { code: 'LOGIN_TIMEOUT' }); stop(); return; }
+    if (accountNotFound()) { send('error', { code: 'ACCOUNT_NOT_FOUND' }); stop(); return; }
     var state;
     try { state = window.loginState; } catch (_) { state = null; }
     if (!state || typeof state !== 'object') return;

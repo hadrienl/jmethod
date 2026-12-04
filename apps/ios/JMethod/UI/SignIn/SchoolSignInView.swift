@@ -13,11 +13,22 @@ struct SchoolSignInSection: View {
     @State private var info: SchoolInstanceInfo?
     @State private var loadingInfo = true
     @State private var showNativeForm = false
+    /// Élève ou Parent choisi par l'utilisateur, imposé par l'adresse ou mémorisé : rien n'est présélectionné sinon.
+    @State private var accountChosen = false
 
     private var name: String { info?.name ?? school.name }
     private var accounts: [PronoteAccountType] {
         guard let info else { return PronoteAccountType.allCases }
         return info.accounts
+    }
+    /// Deux espaces ouverts et aucun choix : la connexion attend Élève ou Parent.
+    private var needsAccount: Bool { accounts.count > 1 && !accountChosen }
+    private var accountSelection: Binding<PronoteAccountType?> {
+        Binding(get: { accountChosen ? accountType : nil }, set: { value in
+            guard let value else { return }
+            accountType = value
+            accountChosen = true
+        })
     }
     private var route: SchoolSignInRoute { school.root == nil ? .pronoteOnly : .forENT(info?.ent) }
 
@@ -57,19 +68,25 @@ struct SchoolSignInSection: View {
                 if accounts.count > 1 {
                     VStack(alignment: .leading, spacing: Spacing.xs) {
                         Text("Type de compte").font(.subheadline.weight(.semibold)).foregroundStyle(Theme.text)
-                        Picker("Type de compte", selection: $accountType) {
-                            ForEach(accounts, id: \.self) { Text($0.label).tag($0) }
+                        Picker("Type de compte", selection: accountSelection) {
+                            ForEach(accounts, id: \.self) { Text($0.label).tag(Optional($0)) }
                         }
                         .pickerStyle(.segmented)
                         .frame(minHeight: 44)
                         .disabled(pronote.isWorking)
+                        if needsAccount {
+                            Text(Self.chooseAccount)
+                                .font(.footnote)
+                                .foregroundStyle(Theme.textSecondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
                     }
                 }
 
                 switch route {
                 case .entFirst: entChoice
                 case .pronoteOnly: NativeSignInForm(pronote: pronote, school: school, name: name, accountType: accountType,
-                                                    remember: $remember, prefill: isRememberedSchool)
+                                                    needsAccount: needsAccount, remember: $remember, prefill: isRememberedSchool)
                 }
             }
         }
@@ -83,7 +100,7 @@ struct SchoolSignInSection: View {
     @ViewBuilder private var entChoice: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
             Button {
-                guard let root = school.root else { return }
+                guard let root = school.root, !needsAccount else { return }
                 pronote.signInWithENT(root: root, account: accountType, name: name, remember: remember)
             } label: {
                 HStack(spacing: Spacing.s) {
@@ -92,7 +109,7 @@ struct SchoolSignInSection: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(pronote.isWorking)
+            .disabled(pronote.isWorking || needsAccount)
             Text("Utilise les identifiants que tu tapes d’habitude pour ouvrir l’ENT ou ÉduConnect.")
                 .font(.footnote)
                 .foregroundStyle(Theme.textSecondary)
@@ -117,9 +134,11 @@ struct SchoolSignInSection: View {
 
         if showNativeForm {
             NativeSignInForm(pronote: pronote, school: school, name: name, accountType: accountType,
-                             remember: $remember, prefill: isRememberedSchool)
+                             needsAccount: needsAccount, remember: $remember, prefill: isRememberedSchool)
         }
     }
+
+    static let chooseAccount = "Choisis Élève ou Parent pour te connecter."
 
     private func loadInfo() async {
         guard let root = school.root else {
@@ -132,7 +151,15 @@ struct SchoolSignInSection: View {
         guard !Task.isCancelled else { return }
         info = read
         if let read, !read.accounts.contains(accountType), let first = read.accounts.first { accountType = first }
-        if let forced = school.account, info?.accounts.contains(forced) ?? true { accountType = forced }
+        // Choix déjà fait : établissement mémorisé (son espace), ou espace imposé par l'adresse.
+        if let saved = pronote.school, isRememberedSchool, accounts.contains(saved.account) {
+            accountType = saved.account
+            accountChosen = true
+        }
+        if let forced = school.account, info?.accounts.contains(forced) ?? true {
+            accountType = forced
+            accountChosen = true
+        }
         loadingInfo = false
     }
 }
@@ -173,6 +200,8 @@ private struct NativeSignInForm: View {
     let school: ChosenSchool
     let name: String
     let accountType: PronoteAccountType
+    /// Élève ou Parent pas encore choisi : « Se connecter » reste inactif.
+    let needsAccount: Bool
     @Binding var remember: Bool
     let prefill: Bool
     @State private var username = ""
@@ -183,7 +212,7 @@ private struct NativeSignInForm: View {
     private enum Field { case username, password }
 
     private var canSubmit: Bool {
-        !pronote.isWorking && !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+        !pronote.isWorking && !needsAccount && !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
     }
 
     var body: some View {

@@ -293,7 +293,8 @@ std::optional<OutputLine> checkMessage(std::string_view messageJson, const Messa
     if (*type == "error") {
         auto errorCode = string(message.find("code"));
         if (!hasFields({"code"}) || !errorCode) return std::nullopt;
-        if (*errorCode != code::entLoginFailed && *errorCode != code::loginTimeout && *errorCode != code::automationFailed)
+        if (*errorCode != code::entLoginFailed && *errorCode != code::loginTimeout && *errorCode != code::automationFailed &&
+            *errorCode != code::accountNotFound)
             return std::nullopt;
         return OutputLine::error(*errorCode);
     }

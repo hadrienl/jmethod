@@ -363,8 +363,10 @@ private fun SchoolCard(viewModel: PronoteViewModel, state: PronoteUiState, picke
     val useEnt = entRoot != null && state.entAvailable && info?.ent != false
     var pronoteForm by rememberSaveable(picker.school) { mutableStateOf(false) }
     val showForm = !useEnt || pronoteForm
-    val canSubmit = !working && form.school.isNotBlank() && form.username.isNotBlank() && form.password.isNotEmpty()
     val spaces = AccountType.entries.filter { info == null || (if (it == AccountType.STUDENT) info.student else info.parent) }
+    // Deux espaces ouverts et aucun choix : la connexion attend Élève ou Parent.
+    val needsAccount = spaces.size > 1 && !form.accountChosen
+    val canSubmit = !working && !needsAccount && form.school.isNotBlank() && form.username.isNotBlank() && form.password.isNotEmpty()
     SectionCard(padding = JSpacing.xl) {
         Column(
             // Ordinateur : Entrée envoie le formulaire natif depuis n’importe quel champ.
@@ -398,7 +400,7 @@ private fun SchoolCard(viewModel: PronoteViewModel, state: PronoteUiState, picke
                 SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                     spaces.forEachIndexed { index, type ->
                         SegmentedButton(
-                            selected = form.accountType == type,
+                            selected = form.accountChosen && form.accountType == type,
                             onClick = { controller.onAccountTypeChange(type) },
                             enabled = !working,
                             shape = SegmentedButtonDefaults.itemShape(index, spaces.size),
@@ -406,11 +408,14 @@ private fun SchoolCard(viewModel: PronoteViewModel, state: PronoteUiState, picke
                         ) { Text(if (type == AccountType.STUDENT) "Élève" else "Parent") }
                     }
                 }
+                if (needsAccount) {
+                    Text("Choisis Élève ou Parent pour te connecter.", style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600)
+                }
             }
             if (useEnt) {
                 Button(
                     onClick = controller::signInWithEnt,
-                    enabled = !working && form.school.isNotBlank(),
+                    enabled = !working && !needsAccount && form.school.isNotBlank(),
                     shape = JShapes.control,
                     modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
                 ) {

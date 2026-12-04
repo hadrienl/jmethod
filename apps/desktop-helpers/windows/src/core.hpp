@@ -14,6 +14,7 @@ namespace code {
 inline constexpr const char* entLoginFailed = "ENT_LOGIN_FAILED";
 inline constexpr const char* loginTimeout = "LOGIN_TIMEOUT";
 inline constexpr const char* automationFailed = "AUTOMATION_FAILED";
+inline constexpr const char* accountNotFound = "ACCOUNT_NOT_FOUND";
 inline constexpr const char* webviewUnavailable = "WEBVIEW_UNAVAILABLE";
 inline constexpr const char* badConfig = "BAD_CONFIG";
 } // namespace code

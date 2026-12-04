@@ -27,7 +27,7 @@ final class EntBridgeTests: XCTestCase {
         let token = String(repeating: "T", count: 96)
         XCTAssertEqual(validate(message("token", ["login": "eleve.test", "token": token])), .token(login: "eleve.test", token: token))
         XCTAssertEqual(validate(message("progress", ["stage": "hooked"])), .hooked)
-        for code in ["ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED"] {
+        for code in ["ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED", "ACCOUNT_NOT_FOUND"] {
             XCTAssertEqual(validate(message("error", ["code": code])), .error(code))
         }
     }

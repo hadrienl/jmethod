@@ -52,10 +52,11 @@ public enum ErrorCode {
     public static let entLoginFailed = "ENT_LOGIN_FAILED"
     public static let loginTimeout = "LOGIN_TIMEOUT"
     public static let automationFailed = "AUTOMATION_FAILED"
+    public static let accountNotFound = "ACCOUNT_NOT_FOUND"
     public static let webviewUnavailable = "WEBVIEW_UNAVAILABLE"
     public static let badConfig = "BAD_CONFIG"
     /// Codes que le script peut envoyer.
-    static let fromScript: Set<String> = [entLoginFailed, loginTimeout, automationFailed]
+    static let fromScript: Set<String> = [entLoginFailed, loginTimeout, automationFailed, accountNotFound]
 }
 
 public enum Limits {

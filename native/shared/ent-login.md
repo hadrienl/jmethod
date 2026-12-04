@@ -31,6 +31,7 @@ Le script ne fait rien hors des pages `https://<hôte>.index-education.net/…/m
 | `token` | `login` (1 à 256 caractères), `token` (16 à 512) | connexion réussie ; une seule fois, puis le script s'arrête |
 | `error` | `code: "ENT_LOGIN_FAILED"` | refus affiché par la page ; **non terminal**, la page reste ouverte |
 | `error` | `code: "LOGIN_TIMEOUT"` | 10 minutes sans connexion ; terminal |
+| `error` | `code: "ACCOUNT_NOT_FOUND"` | page « Identification impossible » (texte « Identification impossible » et « pas réussi à vous identifier ») : l'ENT a reconnu l'utilisateur, mais l'espace choisi n'a pas de compte à son nom ; terminal, la page et son formulaire de signalement ne restent pas affichés |
 | `error` | `code: "AUTOMATION_FAILED"` | point d'entrée ou état inattendu ; terminal |
 
 Enveloppe : `{version: 1, nonce, type, origin, url}` plus les champs ci-dessus ; `url` est sans requête ni fragment.
@@ -128,7 +129,7 @@ Sortie standard : des lignes JSON, la dernière étant terminale :
 {"type":"progress","stage":"visible"}
 {"type":"progress","stage":"hooked"}
 {"type":"token","login":"…","token":"…"}
-{"type":"error","code":"ENT_LOGIN_FAILED|LOGIN_TIMEOUT|AUTOMATION_FAILED|WEBVIEW_UNAVAILABLE|BAD_CONFIG"}
+{"type":"error","code":"ENT_LOGIN_FAILED|LOGIN_TIMEOUT|AUTOMATION_FAILED|ACCOUNT_NOT_FOUND|WEBVIEW_UNAVAILABLE|BAD_CONFIG"}
 {"type":"cancelled"}
 {"type":"cleared"}
 ```

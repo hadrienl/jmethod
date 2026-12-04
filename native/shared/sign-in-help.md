@@ -18,7 +18,7 @@ Textes de référence, repris à l'identique par `apps/ios/JMethod/UI/SignIn/` e
 ## Écran de l'établissement choisi
 
 - Titre : nom de l'établissement. Lien : « Changer d'établissement ».
-- « Type de compte » : Élève | Parent, seulement les espaces disponibles (un seul : pas de choix affiché).
+- « Type de compte » : Élève | Parent, seulement les espaces disponibles (un seul : pas de choix affiché). Rien n'est présélectionné, sauf espace imposé par l'adresse saisie ou établissement mémorisé : tant qu'aucun choix n'est fait, les boutons de connexion sont inactifs et « Choisis Élève ou Parent pour te connecter. » s'affiche sous le choix.
 - Avec ENT (ou inconnu) :
   - bouton principal « Se connecter avec l'ENT ou ÉduConnect » ;
   - sous le bouton : « Utilise les identifiants que tu tapes d'habitude pour ouvrir l'ENT ou ÉduConnect. » ;
@@ -32,6 +32,7 @@ Textes de référence, repris à l'identique par `apps/ios/JMethod/UI/SignIn/` e
 - Titre de la feuille ou de la fenêtre : « Connexion à l'ENT ». Boutons « Annuler » et « Recharger ».
 - `ENT_LOGIN_FAILED` : « Pronote a refusé la connexion. Vérifie ton compte ou réessaie. »
 - `LOGIN_TIMEOUT` : « La connexion a pris trop de temps. Réessaie. »
+- `ACCOUNT_NOT_FOUND` (page fermée, retour à l'écran de l'établissement) : « Ton compte n'a pas été trouvé dans l'espace Élève. Si tu es parent, choisis Parent et réessaie. » ; espace Parent : « Ton compte n'a pas été trouvé dans l'espace Parent. Si tu es élève, choisis Élève et réessaie. »
 - Mode silencieux révélé : « Ta session ENT a expiré : reconnecte-toi. »
 - Double authentification (repli page officielle) : « Pronote demande une vérification de sécurité : termine-la dans la page. »
 - Jeton refusé, compte ENT : bouton principal « Se reconnecter avec l'ENT », établissement déjà choisi.

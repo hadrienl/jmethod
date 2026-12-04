@@ -69,6 +69,11 @@ final class PronoteEntFlow: EntPageDriver {
     nonisolated static let refusedMessage = "Pronote a refusé la connexion. Vérifie ton compte ou réessaie."
     nonisolated static let timeoutMessage = "La connexion a pris trop de temps. Réessaie."
     nonisolated static let expiredMessage = "Ta session ENT a expiré : reconnecte-toi."
+    /// Page « Identification impossible » de Pronote : compte ENT reconnu, mais absent de l'espace choisi.
+    nonisolated static func accountNotFoundMessage(_ account: PronoteAccountType) -> String {
+        let other: PronoteAccountType = account == .student ? .parent : .student
+        return "Ton compte n’a pas été trouvé dans l’espace \(account.label). Si tu es \(other == .parent ? "parent" : "élève"), choisis \(other.label) et réessaie."
+    }
     nonisolated static let failedMessage = "La connexion n’a pas abouti. Réessaie."
     nonisolated static let unreachableMessage = "La page n’a pas pu se charger. Vérifie ta connexion, puis touche Recharger."
 
@@ -284,6 +289,7 @@ final class PronoteEntFlow: EntPageDriver {
             switch code {
             case "ENT_LOGIN_FAILED": reveal(Self.refusedMessage)
             case "LOGIN_TIMEOUT": fail(Self.timeoutMessage)
+            case "ACCOUNT_NOT_FOUND": fail(Self.accountNotFoundMessage(attempt?.account ?? .student))
             default: fail(Self.failedMessage)
             }
         }
@@ -314,7 +320,7 @@ final class PronoteEntFlow: EntPageDriver {
         case error(String)
     }
 
-    private static let errorCodes: Set<String> = ["ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED"]
+    private static let errorCodes: Set<String> = ["ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED", "ACCOUNT_NOT_FOUND"]
 
     /// Rejet silencieux (nil) sauf si : cadre principal, origine du cadre et URL courante = page mobile attendue,
     /// `version == 1`, nonce de la tentative, `origin` et `url` cohérents, message de 4 Ko au plus, champs du type attendu

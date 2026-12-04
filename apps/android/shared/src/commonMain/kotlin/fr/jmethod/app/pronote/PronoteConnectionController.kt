@@ -52,6 +52,11 @@ data class LoginForm(
     /** Nom affiché de l’établissement (annuaire, `infoMobileApp.json` ou établissement mémorisé). */
     val schoolName: String = "",
     val accountType: AccountType = AccountType.STUDENT,
+    /**
+     * Élève ou Parent choisi par l’utilisateur, imposé (un seul espace, adresse `parent.html`) ou mémorisé :
+     * sinon rien n’est présélectionné et la connexion attend ce choix quand les deux espaces existent.
+     */
+    val accountChosen: Boolean = false,
     val username: String = "",
     val password: String = "",
     /** « Rester connecté » : identifiant et mot de passe enregistrés chiffrés après une connexion réussie. */
@@ -228,7 +233,7 @@ class PronoteConnectionController(
     }
     /** Formulaire prérempli avec tout ce qui est enregistré, mot de passe compris (champ masqué). */
     private fun prefilled(form: LoginForm, stored: SavedLogin) = form.copy(
-        school = stored.school, schoolName = stored.name, accountType = stored.accountType,
+        school = stored.school, schoolName = stored.name, accountType = stored.accountType, accountChosen = true,
         username = stored.username.orEmpty(), password = stored.password.orEmpty(),
         passwordFromStore = stored.password != null,
     )
@@ -274,7 +279,15 @@ class PronoteConnectionController(
         val stored = loginStore?.load()
         state.update {
             val same = it.form.school.trim() == school.trim()
-            var form = it.form.copy(school = school, schoolName = name, accountType = accountType ?: it.form.accountType)
+            val forced = accountType ?: AccountType.entries.firstOrNull {
+                school.substringBefore('?').substringBefore('#').endsWith("/${it.page}", ignoreCase = true)
+            }
+            var form = when {
+                forced != null -> it.form.copy(accountType = forced, accountChosen = true)
+                same -> it.form
+                stored != null && sameSchool(stored.school, school) -> it.form.copy(accountType = stored.accountType, accountChosen = true)
+                else -> it.form.copy(accountChosen = false)
+            }.copy(school = school, schoolName = name)
             // Un identifiant ou un mot de passe enregistré ne part jamais vers un autre établissement.
             if (stored != null && !sameSchool(stored.school, school)) form = form.copy(username = "", password = "", passwordFromStore = false)
             it.copy(form = form, formError = if (same) it.formError else null, entError = null, entReconnect = it.entReconnect && same)
@@ -286,7 +299,8 @@ class PronoteConnectionController(
         val root = SchoolPicker.rootOf(chosen)
         return if (root != null) SchoolPicker.rootOf(saved) == root else saved.trim().equals(chosen.trim(), ignoreCase = true)
     }
-    fun onAccountTypeChange(value: AccountType) = state.update { it.copy(form = it.form.copy(accountType = value), formError = null) }
+    fun onAccountTypeChange(value: AccountType) =
+        state.update { it.copy(form = it.form.copy(accountType = value, accountChosen = true), formError = null) }
     fun onUsernameChange(value: String) = state.update { it.copy(form = it.form.copy(username = value), formError = null) }
     fun onPasswordChange(value: String) = state.update { it.copy(form = it.form.editPassword(value), formError = null) }
     fun onStayConnectedChange(value: Boolean) = state.update { it.copy(form = it.form.copy(stayConnected = value)) }
@@ -744,6 +758,7 @@ class PronoteConnectionController(
                     revealEnt()
                 }
                 "LOGIN_TIMEOUT" -> failure(ENT_TIMEOUT)
+                "ACCOUNT_NOT_FOUND" -> failure(accountNotFound(entType))
                 "WEBVIEW_UNAVAILABLE", "BAD_CONFIG" -> {
                     // Moteur web absent : seul le formulaire « J’ai un identifiant Pronote » reste proposé.
                     state.update { it.copy(entAvailable = false) }
@@ -1433,6 +1448,12 @@ class PronoteConnectionController(
         // Textes de `native/shared/sign-in-help.md` (« Page de l’ENT »).
         const val ENT_REFUSED = "Pronote a refusé la connexion. Vérifie ton compte ou réessaie."
         const val ENT_TIMEOUT = "La connexion a pris trop de temps. Réessaie."
+
+        /** Page « Identification impossible » : compte ENT reconnu, mais absent de l’espace choisi. */
+        fun accountNotFound(type: AccountType): String = when (type) {
+            AccountType.STUDENT -> "Ton compte n’a pas été trouvé dans l’espace Élève. Si tu es parent, choisis Parent et réessaie."
+            AccountType.PARENT -> "Ton compte n’a pas été trouvé dans l’espace Parent. Si tu es élève, choisis Élève et réessaie."
+        }
         const val ENT_EXPIRED = "Ta session ENT a expiré : reconnecte-toi."
         const val ENT_MFA = "Pronote demande une vérification de sécurité : termine-la dans la page."
         const val ENT_WINDOW = "Termine la connexion dans la fenêtre « Connexion à l’ENT »."

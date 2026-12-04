@@ -210,6 +210,44 @@ class EntConnectionTest {
     }
 
     @Test
+    fun accountNotFoundEndsTheAttemptAndSuggestsTheOtherSpace() {
+        val server = FakePronoteServer(token = TOKEN)
+        val ent = FakeEntPage()
+        val controller = controller(server, ent)
+        chooseAndSignIn(controller)
+        ent.raw("error") { put("code", "ACCOUNT_NOT_FOUND") }
+        val state = controller.uiState.value
+        assertFalse(state.browserStarted)
+        assertTrue(ent.released >= 1)
+        assertEquals("Ton compte n’a pas été trouvé dans l’espace Élève. Si tu es parent, choisis Parent et réessaie.", state.formError)
+        ent.token()
+        assertTrue(server.calls.isEmpty())
+    }
+
+    @Test
+    fun accountTypeIsAnExplicitChoice() {
+        val store = FakeLoginStore(SavedLogin("abcd1234", AccountType.PARENT, autoReconnect = false))
+        val controller = controller(FakePronoteServer(token = TOKEN), FakeEntPage(), store = store)
+        // Autre établissement : rien n’est présélectionné.
+        controller.onSchoolChosen("https://efgh5678.index-education.net/pronote", "Lycée des Ormes")
+        assertFalse(controller.uiState.value.form.accountChosen)
+        controller.onAccountTypeChange(AccountType.STUDENT)
+        assertTrue(controller.uiState.value.form.accountChosen)
+        // Établissement mémorisé : son espace est repris.
+        controller.onSchoolChosen(root, "Collège des Tilleuls")
+        assertTrue(controller.uiState.value.form.accountChosen)
+        assertEquals(AccountType.PARENT, controller.uiState.value.form.accountType)
+        // Un seul espace ouvert, ou adresse d’un espace : imposé.
+        controller.onSchoolChosen("https://efgh5678.index-education.net/pronote", "Lycée des Ormes")
+        assertFalse(controller.uiState.value.form.accountChosen)
+        controller.onSchoolChosen("https://efgh5678.index-education.net/pronote", "Lycée des Ormes", AccountType.STUDENT)
+        assertTrue(controller.uiState.value.form.accountChosen)
+        controller.onSchoolChosen("https://ijkl9012.index-education.net/pronote/parent.html", "Lycée des Saules")
+        assertEquals(AccountType.PARENT, controller.uiState.value.form.accountType)
+        assertTrue(controller.uiState.value.form.accountChosen)
+    }
+
+    @Test
     fun cancelInvalidatesLateTokens() {
         val server = FakePronoteServer(token = TOKEN)
         val ent = FakeEntPage()

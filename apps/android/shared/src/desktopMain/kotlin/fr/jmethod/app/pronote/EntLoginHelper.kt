@@ -16,7 +16,7 @@ object EntHelperProtocol {
     const val MAX_OUTPUT_BYTES = 64 * 1024
     /** Délai de grâce après `timeoutSeconds` avant l’arrêt forcé de l’auxiliaire. */
     const val GRACE_SECONDS = 30L
-    private val errorCodes = setOf("ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED", "WEBVIEW_UNAVAILABLE", "BAD_CONFIG")
+    private val errorCodes = setOf("ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED", "ACCOUNT_NOT_FOUND", "WEBVIEW_UNAVAILABLE", "BAD_CONFIG")
 
     /** Ligne de configuration (jamais en argument de ligne de commande, jamais journalisée). */
     fun config(attempt: EntAttempt, dataDirectory: File?): String = JSONObject()

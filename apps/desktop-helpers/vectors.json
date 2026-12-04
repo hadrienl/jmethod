@@ -124,6 +124,21 @@
    }
   },
   {
+   "name": "compte introuvable dans l’espace",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "error",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "code": "ACCOUNT_NOT_FOUND"
+   },
+   "expect": {
+    "type": "error",
+    "code": "ACCOUNT_NOT_FOUND"
+   }
+  },
+  {
    "name": "délai du script",
    "message": {
     "version": 1,

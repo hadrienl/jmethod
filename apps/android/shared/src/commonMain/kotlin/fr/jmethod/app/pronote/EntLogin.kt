@@ -110,7 +110,7 @@ object NoEntPage : EntPage {
 object EntRules {
     const val MAX_MESSAGE_BYTES = 4096
     const val BYDLG = "A6ABB224-12DD-4E31-AD3E-8A39A1C2C335"
-    val errorCodes = setOf("ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED")
+    val errorCodes = setOf("ENT_LOGIN_FAILED", "LOGIN_TIMEOUT", "AUTOMATION_FAILED", "ACCOUNT_NOT_FOUND")
     private val mobilePage = Regex("^/(?:.*/)?mobile\\.(?:eleve|parent)\\.html$", RegexOption.IGNORE_CASE)
     private val control = Regex("[\\u0000-\\u001f\\u007f]")
     /** `jetonCAS` posé tel quel dans un cookie : caractères sûrs seulement, sinon il est ignoré. */
