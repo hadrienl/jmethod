@@ -8,9 +8,9 @@ plugins {
 /** Dossier partagé avec iOS : script d’automatisation de la page officielle. */
 val sharedDir: Directory = rootProject.layout.projectDirectory.dir("../../native/shared")
 
-/** Copie au build le seul script partagé utile à l’APK (aucune copie versionnée). */
+/** Copie au build les seuls scripts partagés utiles à l’APK (aucune copie versionnée). */
 abstract class SharedScriptTask : DefaultTask() {
-    @get:InputFile abstract val script: RegularFileProperty
+    @get:InputFiles abstract val scripts: ConfigurableFileCollection
     @get:OutputDirectory abstract val outputDir: DirectoryProperty
 
     @TaskAction
@@ -18,12 +18,13 @@ abstract class SharedScriptTask : DefaultTask() {
         val out = outputDir.get().asFile
         out.deleteRecursively()
         out.mkdirs()
-        script.get().asFile.copyTo(File(out, "PronoteAutomation.js"), overwrite = true)
+        scripts.forEach { it.copyTo(File(out, it.name), overwrite = true) }
     }
 }
 
+// Page officielle (formulaire, QR) et connexion par l’ENT (`ent-login.md`).
 val sharedScript = tasks.register<SharedScriptTask>("sharedPronoteAutomation") {
-    script.set(sharedDir.file("PronoteAutomation.js"))
+    scripts.from(sharedDir.file("PronoteAutomation.js"), sharedDir.file("PronoteEntHook.js"))
     outputDir.set(layout.buildDirectory.dir("generated/sharedAssets"))
 }
 

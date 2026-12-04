@@ -122,6 +122,8 @@ object PronotePolicy {
         if ('.' !in compact && '/' !in compact && ':' !in compact) {
             return "https://${compact.lowercase()}.index-education.net/pronote/${accountType.page}"
         }
+        // Racine choisie dans l’annuaire (`school-directory.md`) : son chemin est gardé tel quel.
+        if (compact.startsWith("https://") && SchoolDirectory.schoolRoot(compact) == compact) return "$compact/${accountType.page}"
         return normalizedAddress(input, accountType.page)
     }
 

@@ -9,6 +9,7 @@ import javax.sound.sampled.LineEvent
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Modifier
+import fr.jmethod.app.pronote.ApproximatePosition
 import fr.jmethod.app.pronote.PronoteUiState
 import fr.jmethod.app.ui.platform.FileSink
 import fr.jmethod.app.ui.platform.FileSource
@@ -121,7 +122,11 @@ class DesktopPlatform(private val window: () -> Frame?, private val cacheDir: Fi
         }
     }
 
-    /** Connexion directe : aucune page officielle n’est affichée sur ordinateur. */
+    /** Ordinateur : recherche d’établissement par ville seulement, sans localisation. */
+    @Composable
+    override fun rememberApproximateLocation(onResult: (ApproximatePosition?) -> Unit): (() -> Unit)? = null
+
+    /** Connexion directe : aucune page officielle n’est affichée sur ordinateur (l’ENT a sa propre fenêtre). */
     @Composable
     override fun OfficialPageLayer(viewModel: PronoteViewModel, state: PronoteUiState, modifier: Modifier) = Unit
 

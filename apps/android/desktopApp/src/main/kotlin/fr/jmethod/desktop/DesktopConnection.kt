@@ -1,7 +1,12 @@
 package fr.jmethod.desktop
 
 import fr.jmethod.app.AppContainer
+import fr.jmethod.app.pronote.DesktopAppIdentity
+import fr.jmethod.app.pronote.EntLoginHelper
+import fr.jmethod.app.pronote.EntPage
 import fr.jmethod.app.pronote.LoginFlow
+import fr.jmethod.app.pronote.NoEntPage
+import fr.jmethod.app.pronote.SchoolDirectoryClient
 import fr.jmethod.app.pronote.NativeTransport
 import fr.jmethod.app.pronote.NoOfficialPage
 import fr.jmethod.app.pronote.PronoteConnectionController
@@ -13,10 +18,18 @@ import java.time.Instant
 
 /**
  * Contrôleur de connexion de l’app ordinateur : connexion directe par identifiant et mot de passe
- * (protocole natif, lecture seule), sans page officielle ni QR ; aucune synchronisation d’arrière-plan.
+ * (protocole natif, lecture seule), sans page officielle ni QR ; connexion par l’ENT dans la fenêtre de
+ * l’auxiliaire du système ([EntLoginHelper]) ; aucune synchronisation d’arrière-plan.
  */
-fun desktopConnection(container: AppContainer, scope: CoroutineScope): PronoteConnection = PronoteConnection(
-    PronoteConnectionController(
+fun desktopConnection(
+    container: AppContainer,
+    scope: CoroutineScope,
+    entPage: EntPage = NoEntPage,
+    identity: DesktopAppIdentity? = null,
+): PronoteConnection {
+    val directory = SchoolDirectoryClient()
+    val script by lazy { EntLoginHelper.script() }
+    val controller = PronoteConnectionController(
         scope = scope,
         io = Dispatchers.IO,
         page = NoOfficialPage,
@@ -37,5 +50,10 @@ fun desktopConnection(container: AppContainer, scope: CoroutineScope): PronoteCo
         throttle = container.throttle,
         loginFlow = LoginFlow.DIRECT,
         device = "cet ordinateur",
-    ),
-)
+        appUuid = { identity?.uuid() ?: java.util.UUID.randomUUID().toString() },
+        entPage = entPage,
+        entScript = { script },
+        directory = directory,
+    )
+    return PronoteConnection(controller, entPage = entPage, directory = directory) { entPage.release() }
+}

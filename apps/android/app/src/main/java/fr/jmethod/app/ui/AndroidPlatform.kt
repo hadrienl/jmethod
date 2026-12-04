@@ -5,7 +5,12 @@ import android.media.AudioManager
 import android.media.MediaPlayer
 import fr.jmethod.app.R
 import fr.jmethod.app.domain.SuccessSound
+import android.Manifest
 import android.content.ActivityNotFoundException
+import android.content.pm.PackageManager
+import android.webkit.WebView
+import androidx.core.content.ContextCompat
+import fr.jmethod.app.ui.pronote.WebViewEntPage
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -18,6 +23,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,16 +35,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
+import fr.jmethod.app.pronote.ApproximatePosition
+import fr.jmethod.app.pronote.PageKind
 import fr.jmethod.app.pronote.PronoteUiState
 import fr.jmethod.app.ui.platform.FileSink
 import fr.jmethod.app.ui.platform.FileSource
@@ -162,48 +175,104 @@ class AndroidPlatform(private val context: Context) : PlatformServices {
     }
 
     /**
-     * Couche de la page officielle, placée à la racine pour ne jamais être détachée (rotation, écran de
-     * connexion ou onglets). Masquée, elle garde une taille non nulle sous le contenu, ignore les touchers
-     * et reste hors de l’arbre d’accessibilité ; visible (ENT, vérification), elle couvre l’écran avec un
-     * titre et un bouton Annuler.
+     * « Autour de moi » : permission de position approximative (`ACCESS_COARSE_LOCATION` seulement)
+     * demandée à l’usage, puis une seule lecture par `LocationManager`. Aucune position n’est gardée.
+     */
+    @Composable
+    override fun rememberApproximateLocation(onResult: (ApproximatePosition?) -> Unit): (() -> Unit)? {
+        val activity = LocalContext.current
+        val current by rememberUpdatedState(onResult)
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) ApproximateLocation.readOnce(activity) { current(it) } else current(null)
+        }
+        return {
+            if (ContextCompat.checkSelfPermission(activity, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                ApproximateLocation.readOnce(activity) { current(it) }
+            } else {
+                launcher.launch(Manifest.permission.ACCESS_COARSE_LOCATION)
+            }
+        }
+    }
+
+    /**
+     * Couche de la page de connexion, placée à la racine pour ne jamais être détachée (rotation, écran de
+     * connexion ou onglets) : page officielle (formulaire, QR) ou page de l’ENT selon la tentative.
+     * Masquée, elle garde une taille non nulle sous le contenu, ignore les touchers et reste hors de
+     * l’arbre d’accessibilité ; visible, elle couvre l’écran avec un titre et ses boutons.
      */
     @Composable
     override fun OfficialPageLayer(viewModel: PronoteViewModel, state: PronoteUiState, modifier: Modifier) {
-        val page = viewModel.page as? WebViewOfficialPage ?: return
         val controller = viewModel.controller
         val visible = state.showBrowser
         val activity = LocalContext.current
         BackHandler(enabled = visible) { controller.cancel() }
-        Column(
-            modifier.fillMaxSize().background(if (visible) Color.White else Color.Transparent)
-                .then(if (visible) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier),
-        ) {
-            if (visible) {
-                Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text(state.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
-                        Text(state.message, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+        key(state.pageKind) {
+            Column(
+                modifier.fillMaxSize().background(if (visible) Color.White else Color.Transparent)
+                    .then(if (visible) Modifier.windowInsetsPadding(WindowInsets.safeDrawing) else Modifier),
+            ) {
+                if (visible) {
+                    Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(state.title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold, modifier = Modifier.semantics { heading() })
+                            Text(state.message, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+                        }
+                        if (state.pageKind == PageKind.ENT) {
+                            TextButton(onClick = controller::reloadEnt, modifier = Modifier.heightIn(min = 48.dp)) { Text("Recharger") }
+                        }
+                        TextButton(onClick = { controller.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Annuler") }
                     }
-                    TextButton(onClick = { controller.cancel() }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Annuler") }
+                    val error = state.entError
+                    if (state.pageKind == PageKind.ENT && error != null) {
+                        Text(
+                            error,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = JColors.Rose800,
+                            modifier = Modifier.fillMaxWidth().background(JColors.Rose50).padding(horizontal = 16.dp, vertical = 12.dp)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                        )
+                    }
                 }
-            }
-            AndroidView(
-                factory = { page.attach(activity) },
-                onRelease = { page.detach(it) },
-                update = { view ->
+                val hide: (WebView) -> Unit = { view ->
                     view.alpha = if (visible) 1f else 0f
                     view.isEnabled = visible
                     view.isFocusable = visible
                     view.isFocusableInTouchMode = visible
                     view.importantForAccessibility =
                         if (visible) View.IMPORTANT_FOR_ACCESSIBILITY_AUTO else View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-                    // Masquée, la page officielle n’est pas proposée aux gestionnaires de mots de passe.
+                    // Masquée, la page n’est pas proposée aux gestionnaires de mots de passe.
                     view.importantForAutofill =
                         if (visible) View.IMPORTANT_FOR_AUTOFILL_AUTO else View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
                     view.setOnTouchListener { _, _: MotionEvent -> !visible }
-                },
-                modifier = Modifier.fillMaxWidth().weight(1f),
-            )
+                }
+                if (state.pageKind == PageKind.ENT) {
+                    val page = viewModel.entPage as? WebViewEntPage
+                    // La WebView n’existe qu’une fois la tentative démarrée (après `infoMobileApp.json`).
+                    val ticket = page?.attempt
+                    if (page != null && ticket != null) {
+                        key(ticket) {
+                            AndroidView(
+                                factory = { page.attach(activity) ?: WebView(activity) },
+                                onRelease = { page.detach(it) },
+                                update = hide,
+                                modifier = Modifier.fillMaxWidth().weight(1f),
+                            )
+                        }
+                    } else {
+                        Spacer(Modifier.fillMaxWidth().weight(1f))
+                    }
+                } else {
+                    val page = viewModel.page as? WebViewOfficialPage
+                    if (page != null) {
+                        AndroidView(
+                            factory = { page.attach(activity) },
+                            onRelease = { page.detach(it) },
+                            update = hide,
+                            modifier = Modifier.fillMaxWidth().weight(1f),
+                        )
+                    }
+                }
+            }
         }
     }
 

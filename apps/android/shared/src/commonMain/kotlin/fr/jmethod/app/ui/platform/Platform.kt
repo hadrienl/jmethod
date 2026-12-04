@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import fr.jmethod.app.domain.SuccessSound
+import fr.jmethod.app.pronote.ApproximatePosition
 import fr.jmethod.app.pronote.PronoteUiState
 import fr.jmethod.app.ui.pronote.PronoteViewModel
 import java.io.File
@@ -56,6 +57,14 @@ interface PlatformServices {
     /** « Ouvrir » un fichier de sauvegarde ; [onChosen] reçoit `null` si l’utilisateur annule. */
     @Composable
     fun rememberImportLauncher(onChosen: (FileSource?) -> Unit): () -> Unit
+
+    /**
+     * « Autour de moi » (téléphone seulement) : lanceur qui demande la position approximative à l’usage
+     * et la lit une seule fois ; [onResult] reçoit `null` en cas de refus ou de position indisponible.
+     * `null` sur ordinateur : la recherche s’y fait par ville seulement.
+     */
+    @Composable
+    fun rememberApproximateLocation(onResult: (ApproximatePosition?) -> Unit): (() -> Unit)?
 
     /** Page officielle Pronote (Android) ; rien sur ordinateur, où la connexion est directe. */
     @Composable

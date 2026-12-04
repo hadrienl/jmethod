@@ -108,18 +108,18 @@ private val CardShape = JShapes.card
 private fun eyeVector(name: String, path: String) = ImageVector.Builder(name, 24.dp, 24.dp, 24f, 24f)
     .addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
 
-private val EyeIcon = eyeVector(
+internal val EyeIcon = eyeVector(
     "Eye",
     "M12,4.5C7,4.5 2.73,7.61 1,12c1.73,4.39 6,7.5 11,7.5s9.27,-3.11 11,-7.5c-1.73,-4.39 -6,-7.5 -11,-7.5zM12,17c-2.76,0 -5,-2.24 -5,-5s2.24,-5 5,-5 5,2.24 5,5 -2.24,5 -5,5zM12,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3 3,-1.34 3,-3 -1.34,-3 -3,-3z",
 )
 
-private val EyeOffIcon = eyeVector(
+internal val EyeOffIcon = eyeVector(
     "EyeOff",
     "M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -11,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2zM11.84,9.02l3.15,3.15 0.02,-0.16c0,-1.66 -1.34,-3 -3,-3l-0.17,0.01z",
 )
 
 @Composable
-private fun SectionCard(modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = JSpacing.l, content: @Composable () -> Unit) {
+internal fun SectionCard(modifier: Modifier = Modifier, padding: androidx.compose.ui.unit.Dp = JSpacing.l, content: @Composable () -> Unit) {
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = CardShape,
@@ -129,7 +129,7 @@ private fun SectionCard(modifier: Modifier = Modifier, padding: androidx.compose
 }
 
 @Composable
-private fun Brand() {
+internal fun Brand() {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         BrandMark(72.dp)
         Spacer(Modifier.height(JSpacing.l))
@@ -172,148 +172,6 @@ fun LoadingScreen(onSkip: () -> Unit) {
         if (showSkip) {
             Spacer(Modifier.height(JSpacing.l))
             TextButton(onClick = onSkip, modifier = Modifier.heightIn(min = 48.dp)) { Text("Ouvrir sans attendre") }
-        }
-    }
-}
-
-/** Connexion classique plein écran, sans barre d’onglets. */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun LoginScreen(viewModel: PronoteViewModel, state: PronoteUiState) {
-    val controller = viewModel.controller
-    val form = state.form
-    val working = state.busy || state.browserStarted
-    val canSubmit = !working && form.school.isNotBlank() && form.username.isNotBlank() && form.password.isNotEmpty()
-    val platform = LocalPlatform.current
-    Box(Modifier.fillMaxSize().background(JColors.Slate50), contentAlignment = Alignment.TopCenter) {
-        val scrollState = rememberScrollState()
-        ScrollbarBox(scrollState, Modifier.fillMaxSize()) {
-        Column(
-                Modifier.align(Alignment.TopCenter).widthIn(max = 560.dp).fillMaxSize().verticalScroll(scrollState)
-                    .windowInsetsPadding(WindowInsets.safeDrawing).imePadding().padding(JSpacing.l)
-                    // Ordinateur : Entrée envoie le formulaire depuis n’importe quel champ (les boutons gardent la leur).
-                    .onKeyEvent { event ->
-                        val enter = event.key == Key.Enter || event.key == Key.NumPadEnter
-                        if (platform.isDesktop && enter && event.type == KeyEventType.KeyUp && canSubmit) {
-                            controller.submitCredentials()
-                            true
-                        } else {
-                            false
-                        }
-                    },
-                verticalArrangement = Arrangement.spacedBy(JSpacing.xl),
-            ) {
-                Spacer(Modifier.height(JSpacing.xl))
-                Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { Brand() }
-                SectionCard(padding = JSpacing.xl) {
-                    Text("Connexion à Pronote", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
-                    var showHelp by rememberSaveable { mutableStateOf(false) }
-                    Column {
-                        Text(
-                            "Utilise ton identifiant et ton mot de passe Pronote, pas ceux d’ÉduConnect.",
-                            style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600,
-                        )
-                        TextButton(
-                            onClick = { showHelp = true },
-                            contentPadding = PaddingValues(horizontal = 0.dp),
-                            modifier = Modifier.heightIn(min = 48.dp),
-                        ) { Text("En savoir plus", fontWeight = FontWeight.Bold) }
-                    }
-                    if (showHelp) SignInHelpSheet(onDismiss = { showHelp = false })
-                    OutlinedTextField(
-                        value = form.school,
-                        onValueChange = controller::onSchoolChange,
-                        label = { Text("Code ou adresse de l’établissement") },
-                        placeholder = { Text("abcd1234") },
-                        singleLine = true,
-                        enabled = !working,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                        AccountType.entries.forEachIndexed { index, type ->
-                            SegmentedButton(
-                                selected = form.accountType == type,
-                                onClick = { controller.onAccountTypeChange(type) },
-                                enabled = !working,
-                                shape = SegmentedButtonDefaults.itemShape(index, AccountType.entries.size),
-                                modifier = Modifier.heightIn(min = 48.dp),
-                            ) { Text(if (type == AccountType.STUDENT) "Élève" else "Parent") }
-                        }
-                    }
-                    OutlinedTextField(
-                        value = form.username,
-                        onValueChange = controller::onUsernameChange,
-                        label = { Text("Identifiant") },
-                        singleLine = true,
-                        enabled = !working,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Text, autoCorrectEnabled = false, imeAction = ImeAction.Next),
-                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Username },
-                    )
-                    var passwordVisible by rememberSaveable { mutableStateOf(false) }
-                    OutlinedTextField(
-                        value = form.password,
-                        onValueChange = controller::onPasswordChange,
-                        label = { Text("Mot de passe") },
-                        singleLine = true,
-                        enabled = !working,
-                        visualTransformation = if (passwordVisible && !form.passwordFromStore) VisualTransformation.None else PasswordVisualTransformation(),
-                        // Un mot de passe enregistré n’est jamais révélable : l’œil n’existe que pour une saisie.
-                        trailingIcon = if (form.passwordFromStore) null else {
-                            {
-                                IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                    Icon(
-                                        if (passwordVisible) EyeOffIcon else EyeIcon,
-                                        contentDescription = if (passwordVisible) "Masquer le mot de passe" else "Afficher le mot de passe",
-                                    )
-                                }
-                            }
-                        },
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false, imeAction = ImeAction.Done),
-                        keyboardActions = KeyboardActions(onDone = { if (canSubmit) controller.submitCredentials() }),
-                        modifier = Modifier.fillMaxWidth().semantics { contentType = ContentType.Password },
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp)
-                            .toggleable(value = form.stayConnected, enabled = !working, role = Role.Switch, onValueChange = controller::onStayConnectedChange),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text("Rester connecté", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
-                        Switch(checked = form.stayConnected, onCheckedChange = null, enabled = !working)
-                    }
-                    if (form.stayConnected) {
-                        Text(
-                            "Ton identifiant et ton mot de passe sont enregistrés de façon chiffrée, uniquement sur ${platform.device}, pour te reconnecter sans les ressaisir.",
-                            style = MaterialTheme.typography.bodySmall, color = JColors.Slate600,
-                        )
-                    }
-                    Button(
-                        onClick = controller::submitCredentials,
-                        enabled = canSubmit,
-                        shape = JShapes.control,
-                        modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
-                    ) {
-                        if (working) {
-                            CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = JColors.Violet700)
-                            Spacer(Modifier.size(JSpacing.m))
-                            Text("Connexion…")
-                        } else {
-                            Text("Se connecter", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    OutlinedButton(onClick = controller::useLocally, enabled = !working, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Continuer sans Pronote") }
-                    val feedback = if (working) state.message else state.formError
-                    if (feedback != null) {
-                        Text(
-                            feedback,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (working) JColors.Slate600 else JColors.Rose700,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                }
-            }
         }
     }
 }

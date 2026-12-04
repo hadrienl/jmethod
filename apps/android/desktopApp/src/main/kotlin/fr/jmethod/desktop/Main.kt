@@ -16,6 +16,8 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import fr.jmethod.app.AppContainer
+import fr.jmethod.app.pronote.DesktopAppIdentity
+import fr.jmethod.app.pronote.EntLoginHelper
 import fr.jmethod.app.pronote.FileThrottle
 import fr.jmethod.app.pronote.MemoryVault
 import fr.jmethod.app.pronote.NoSecretStore
@@ -45,6 +47,9 @@ fun main() {
         throttle = FileThrottle(File(dirs.data, "pronote-throttle.properties")),
         scheduler = null,
     )
+    // Connexion par l’ENT : auxiliaire du système rangé dans les ressources de l’app (absent : formulaire natif seul).
+    val entPage = EntLoginHelper(EntLoginHelper.locate()?.let { listOf(it.absolutePath) }, dirs.ent)
+    val identity = DesktopAppIdentity(secrets)
     val icon = DesktopPlatform::class.java.getResourceAsStream("/j-method.png")?.use { ImageIO.read(it) }?.let { BitmapPainter(it.toComposeImageBitmap()) }
 
     application {
@@ -61,7 +66,7 @@ fun main() {
             remember { window.minimumSize = Dimension(360, 360) }
             val platform = remember { DesktopPlatform({ window }, dirs.cache) }
             CompositionLocalProvider(LocalPlatform provides platform) {
-                JMethodTheme { JMethodApp(container) { scope -> desktopConnection(container, scope) } }
+                JMethodTheme { JMethodApp(container) { scope -> desktopConnection(container, scope, entPage, identity) } }
             }
         }
     }

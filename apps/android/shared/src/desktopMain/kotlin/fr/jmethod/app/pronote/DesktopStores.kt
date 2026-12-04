@@ -32,16 +32,7 @@ object NoSecretStore : SecretStore {
 class SecretLoginStore(private val secrets: SecretStore) : LoginStore {
     @Synchronized
     override fun load(): SavedLogin? = try {
-        secrets.read(LOGIN)?.let { text ->
-            val raw = JSONObject(text)
-            SavedLogin(
-                school = raw.getString("school"),
-                accountType = runCatching { AccountType.valueOf(raw.getString("accountType")) }.getOrDefault(AccountType.STUDENT),
-                username = raw.optString("username").takeIf { raw.has("username") && !raw.isNull("username") },
-                password = raw.optString("password").takeIf { raw.has("password") && !raw.isNull("password") },
-                autoReconnect = raw.optBoolean("autoReconnect", true),
-            )
-        }
+        secrets.read(LOGIN)?.let(SavedLoginCodec::decode)
     } catch (error: Exception) {
         // Secret illisible : il est effacé ; une erreur passagère du coffre le garde.
         if (SealedData.isCorrupted(error)) secrets.delete(LOGIN)
@@ -50,12 +41,10 @@ class SecretLoginStore(private val secrets: SecretStore) : LoginStore {
 
     @Synchronized
     override fun save(login: SavedLogin) {
-        val raw = JSONObject().put("school", login.school).put("accountType", login.accountType.name)
-            .put("username", login.username ?: JSONObject.NULL).put("password", login.password ?: JSONObject.NULL)
-            .put("autoReconnect", login.autoReconnect)
+        val raw = SavedLoginCodec.encode(login)
         // Coffre indisponible (trousseau verrouillé, session distante) : la connexion réussie n’échoue pas,
         // l’app ne reste simplement pas connectée au prochain lancement.
-        runCatching { secrets.write(LOGIN, raw.toString()) }
+        runCatching { secrets.write(LOGIN, raw) }
     }
 
     @Synchronized
@@ -74,21 +63,53 @@ class SecretLoginStore(private val secrets: SecretStore) : LoginStore {
 }
 
 /**
- * Session de la connexion directe : identifiants de la session en cours gardés en mémoire seulement
- * (aucun jeton mobile n’existe sur ordinateur). L’enfant suivi d’un compte parent est conservé dans le
- * coffre du système d’un lancement à l’autre.
+ * Session de l’app ordinateur. Connexion directe : identifiants de la session en cours gardés en mémoire
+ * seulement. Connexion par l’ENT : jeton mobile rotatif, enregistré dans le coffre du système avec
+ * « Rester connecté » (jamais de mot de passe), en mémoire sinon. L’enfant suivi d’un compte parent est
+ * conservé dans le coffre du système d’un lancement à l’autre.
  */
 class MemoryVault(private val secrets: SecretStore = NoSecretStore) : SessionVault {
     @Volatile private var credentials: Credentials? = null
     @Volatile private var relogin = false
     private var sessionChildId: String? = null
+    /** Jeton enregistré dans le coffre : vrai si un jeton y a été trouvé au lancement. */
+    private var persistToken: Boolean? = null
 
-    @Synchronized override fun load(): Credentials? = credentials
+    private fun isMobileToken(value: Credentials) = value.url.substringBefore('?').substringAfterLast('/').startsWith("mobile.")
+
+    private fun storedToken(): Credentials? = if (!secrets.available) null else try {
+        secrets.read(TOKEN)?.let { Credentials.fromJson(JSONObject(it)) }
+    } catch (error: Exception) {
+        if (SealedData.isCorrupted(error)) runCatching { secrets.delete(TOKEN) }
+        null
+    }
+
+    @Synchronized override fun load(): Credentials? {
+        credentials?.let { return it }
+        if (persistToken == false) return null
+        val stored = storedToken()
+        persistToken = stored != null
+        credentials = stored
+        return stored
+    }
 
     @Synchronized
     override fun save(credentials: Credentials) {
         this.credentials = credentials
         relogin = false
+        if (!secrets.available) return
+        // Seul un jeton mobile (connexion par l’ENT) peut être enregistré ; jamais un mot de passe.
+        if (isMobileToken(credentials) && persistToken == true) {
+            runCatching { secrets.write(TOKEN, credentials.json().toString()) }
+        } else {
+            runCatching { secrets.delete(TOKEN) }
+        }
+    }
+
+    @Synchronized
+    override fun setPersistent(persistent: Boolean) {
+        persistToken = persistent
+        if (!persistent && secrets.available) runCatching { secrets.delete(TOKEN) }
     }
 
     @Synchronized override fun selectedChildId(): String? =
@@ -114,11 +135,14 @@ class MemoryVault(private val secrets: SecretStore = NoSecretStore) : SessionVau
     override fun clear() {
         credentials = null
         relogin = false
+        persistToken = false
+        if (secrets.available) runCatching { secrets.delete(TOKEN) }
         saveSelectedChildId(null)
     }
 
     private companion object {
         const val CHILD = "pronote-child"
+        const val TOKEN = "pronote-token"
     }
 }
 
