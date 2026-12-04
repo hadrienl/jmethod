@@ -1,5 +1,6 @@
 """Référence des règles de native/shared/school-directory.md : génère school-directory-vectors.json (données synthétiques)."""
-import json, math, re, sys, unicodedata
+import json, math, re, unicodedata
+from pathlib import Path
 from urllib.parse import quote
 
 R_KM = 6371.0
@@ -172,7 +173,8 @@ def parse_info(raw):
     }
 
 
-def main(out):
+def main():
+    out = Path(__file__).with_name("school-directory-vectors.json")
     names = ["COLLEGE JEAN-BAPTISTE DE LA SALLE", "LYCEE D'ALEMBERT", "LYCÉE POLYVALENT LOUIS XIV", "COLLEGE J.B. CLEMENT",
              "Collège  des Exemples", "ECOLE ET COLLEGE SAINT-EXEMPLE", "LYCEE  GENERAL ET TECHNOLOGIQUE DU PARC"]
     origin = (48.8566, 2.3522)
@@ -182,9 +184,9 @@ def main(out):
         {"url": "https://9990003z-1.index-education.net/ProNote/", "nomEtab": "COLLEGE ANNE FRANK", "lat": "48.800000000", "long": "2.400000000", "cp": "94200"},
         {"url": "https://9990004a.index-education.net/9990004a/pronoteprimaire", "nomEtab": "ECOLE DU CENTRE", "lat": "48.856700000", "long": "2.352300000", "cp": "75001"},
         {"url": "https://9990005b.index-education.net/pronote/API/portail.html", "nomEtab": "LYCEE DU PORTAIL", "lat": "48.870000000", "long": "2.340000000", "cp": "75009"},
-        {"url": "http://sco.lycee-exemple.ac-exemple.fr/pronote/", "nomEtab": "LYCEE ACADEMIQUE", "lat": "48.850000000", "long": "2.370000000", "cp": "75011"},
+        {"url": "http://sco.lycee-exemple.ac-exemple.fr/pronote/", "nomEtab": "LYCEE ACADEMIQUE", "lat": "48.850000000", "long": "2.370000000", "cp": "75011"},  # NOSONAR : adresse refusée, cas de test
         {"url": "https://9990006 c.index-education.net/pronote", "nomEtab": "COLLEGE AVEC ESPACE", "lat": "48.880000000", "long": "2.330000000", "cp": "75018"},
-        {"url": "http://9990007d.index-education.net/pronote", "nomEtab": "COLLEGE EN HTTP", "lat": "48.840000000", "long": "2.320000000", "cp": "75014"},
+        {"url": "http://9990007d.index-education.net/pronote", "nomEtab": "COLLEGE EN HTTP", "lat": "48.840000000", "long": "2.320000000", "cp": "75014"},  # NOSONAR : adresse refusée, cas de test
         {"url": "https://9990001x.index-education.net/pronote/eleve.html", "nomEtab": "COLLEGE DES TILLEULS", "lat": "48.990000000", "long": "2.390000000", "cp": "75004"},
         {"url": "https://9990008e.index-education.net/pronote", "nomEtab": "COLLEGE SANS POSITION", "lat": "", "long": "2.3", "cp": "75010"},
         {"url": "https://9990009f.index-education.net/pronote", "nomEtab": "COLLEGE AMPERE", "lat": "48.860000001", "long": "2.360000002", "cp": "75004"},
@@ -196,7 +198,7 @@ def main(out):
         "roots": [{"input": r["url"], "expected": school_root(r["url"])} for r in rows] + [
             {"input": "https://9990010g.index-education.net", "expected": school_root("https://9990010g.index-education.net")},
             {"input": "https://9990010g.index-education.net/pronote/mobile.parent.html?fd=1", "expected": school_root("https://9990010g.index-education.net/pronote/mobile.parent.html?fd=1")},
-            {"input": "ftp://9990010g.index-education.net/pronote", "expected": None},
+            {"input": "ftp://9990010g.index-education.net/pronote", "expected": None},  # NOSONAR : adresse refusée, cas de test
         ],
         "distanceLabels": [{"meters": m, "expected": distance_label(m)} for m in [0, 999, 1000, 1049, 1060, 9940, 9960, 12400, 19999]],
         "geolocRequest": [
@@ -226,9 +228,8 @@ def main(out):
     vectors["instanceInfo"] = [{"raw": json.dumps(i, ensure_ascii=False), "expected": parse_info(json.dumps(i))} for i in infos] + [
         {"raw": "<html>maintenance</html>", "expected": None},
     ]
-    json.dump(vectors, open(out, "w"), ensure_ascii=False, indent=2)
-    open(out, "a").write("\n")
+    out.write_text(json.dumps(vectors, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main()
