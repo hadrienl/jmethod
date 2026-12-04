@@ -164,11 +164,20 @@ final class JMethodUITests: XCTestCase {
 
     func testSignIn() {
         let app = launch(["-JMethodPreviewSignIn"])
-        XCTAssertTrue(app.buttons["Se connecter"].firstMatch.waitForExistence(timeout: 10))
+        // « Ton établissement » : recherche par ville, sans requête tant que rien n'est tapé.
+        XCTAssertTrue(app.textFields["school-city"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Autour de moi"].firstMatch.exists)
         captureScrolling(app, "20-sign-in")
         app.buttons["En savoir plus"].firstMatch.tap()
-        XCTAssertTrue(app.staticTexts["Quel identifiant et quel mot de passe ?"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["ENT, ÉduConnect ou identifiant Pronote ?"].firstMatch.waitForExistence(timeout: 5))
         captureScrolling(app, "21-sign-in-help", maxPages: 3)
+        app.buttons["Fermer"].firstMatch.tapIfExists()
+        // Saisie du code : champ actuel, sans validation tant que « Continuer » n'est pas touché.
+        let code = app.buttons["Je connais le code de l’établissement"].firstMatch
+        scrollTo(code, in: app)
+        code.tap()
+        XCTAssertTrue(app.textFields["school-code"].firstMatch.waitForExistence(timeout: 5))
+        capture(app, "22-sign-in-code")
     }
 
     /// Fumée en très grande taille de texte, quel que soit le réglage de la série.

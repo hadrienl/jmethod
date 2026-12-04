@@ -12,6 +12,9 @@ protocol LoginPageDriver: AnyObject {
     /// Vérification exigée après le QR : la page officielle est affichée, une nouvelle tentative (nonce, code) attend
     /// que l'utilisateur termine, sans identifiants.
     func revealForVerification(_ message: String)
+    /// Page officielle visible dès le départ, sans identifiants, sur l'adresse nue (passage par l'ENT) : repli QR
+    /// d'un compte ENT soumis à la double authentification (`ent-login.md`, étape 6).
+    func startVisible(url: URL, message: String)
 }
 
 /// Page officielle Pronote dans un WKWebView conservé (masqué ou visible) et pont `jmethodPronote`.
@@ -74,6 +77,24 @@ final class PronoteWebFlow: NSObject, WKNavigationDelegate, LoginPageDriver {
         onEvent?(.phase(.signingIn))
         webView.load(URLRequest(url: PronoteURL.directLogin(url)))
         armTimeout(seconds: 90, message: "Pronote met trop de temps à répondre. Réessaie dans un instant.")
+    }
+
+    /// Repli d'un compte ENT soumis à la double authentification : page `<racine>/<page>` (sans `?login=true`) affichée
+    /// aussitôt ; l'utilisateur se connecte par l'ENT et termine la vérification dans la page, puis le QR suit.
+    func startVisible(url: URL, message: String) {
+        stop()
+        nativeLogin = false
+        origin = PronoteURL.origin(url)
+        beginAttempt()
+        isActive = true
+        pageVisible = true
+        onEvent?(.phase(.signingIn))
+        onEvent?(.reveal(message))
+        var components = URLComponents(url: url, resolvingAgainstBaseURL: false)
+        components?.query = nil
+        components?.fragment = nil
+        webView.load(URLRequest(url: components?.url ?? url))
+        armTimeout(seconds: 600, message: "La connexion a pris trop de temps. Réessaie.")
     }
 
     /// Formulaire Pronote introuvable ou sans réponse : la page est affichée et le script, relancé sans identifiants,

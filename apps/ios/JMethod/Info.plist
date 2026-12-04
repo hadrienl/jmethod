@@ -26,6 +26,10 @@
 	<string>$(CURRENT_PROJECT_VERSION)</string>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
+	<key>NSLocationDefaultAccuracyReduced</key>
+	<true/>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>J-Method utilise ta position approximative pour trouver les établissements proches. Elle n'est pas gardée.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>fetch</string>

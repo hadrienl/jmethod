@@ -25,10 +25,13 @@ actor ScriptedPronoteServer: PronoteTransport {
     private var release: CheckedContinuation<Void, Never>?
     private var arrived = false
     private let doubleAuthentication: Bool
+    /// Valeur renvoyée pour `modeCompLog` et `modeCompMdp` (nombre, comme la page web en 2026).
+    private let caseFolding: Int
 
-    init(hold function: String? = nil, doubleAuthentication: Bool = false) {
+    init(hold function: String? = nil, doubleAuthentication: Bool = false, caseFolding: Int = 0) {
         self.held = function
         self.doubleAuthentication = doubleAuthentication
+        self.caseFolding = caseFolding
     }
 
     /// Attend que la requête retenue soit arrivée.
@@ -84,7 +87,7 @@ actor ScriptedPronoteServer: PronoteTransport {
             serverIV = ProtocolCrypto.md5(temporary)
             data = ["General": ["PremierLundi": ["V": "31/08/2026"], "ListeHeuresFin": []] as [String: Any], "identifiantNav": "nav-test"]
         case "Identification":
-            data = ["alea": "", "challenge": "defi", "modeCompLog": 0, "modeCompMdp": 0]
+            data = ["alea": "", "challenge": "defi", "modeCompLog": caseFolding, "modeCompMdp": caseFolding]
         case "Authentification":
             let key = ProtocolCodec.authenticationKey(username: "u", password: token, alea: "", lowercaseUsername: false, lowercasePassword: false)
             rotations += 1
