@@ -1,0 +1,49 @@
+// jmethod-ent-login : fenêtre de connexion ENT de l'app ordinateur (macOS).
+// Lit une ligne de configuration sur stdin, ouvre la page mobile de Pronote dans un WKWebView, écrit
+// des lignes JSON sur stdout (native/shared/ent-login.md, « Ordinateur : auxiliaire de connexion »).
+import AppKit
+import EntLoginCore
+import Foundation
+
+// Rien sur la sortie d'erreur, même pas les journaux de WebKit ou d'AppKit.
+if let null = fopen("/dev/null", "w") { dup2(fileno(null), STDERR_FILENO) }
+// Un parent disparu ferme le tube : l'écriture échoue et l'auxiliaire sort, sans signal.
+signal(SIGPIPE, SIG_IGN)
+
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+switch parseRequest(readConfigLine()) {
+case nil:
+    Output.shared.send(.error(ErrorCode.badConfig))
+    exit(0)
+case .clear:
+    // Déconnexion : magasin conservé vidé, sans fenêtre.
+    Task { @MainActor in
+        await WebSession.clearPersistentStore()
+        Output.shared.send(.cleared)
+        exit(0)
+    }
+    app.run()
+case .attempt(let config):
+    let controller = LoginController(config: config)
+    app.delegate = controller
+    app.run()
+}
+
+/// Première ligne de stdin (jusqu'au saut de ligne ou à la fin), au plus `Limits.configBytes` octets.
+func readConfigLine() -> Data {
+    var line = Data()
+    var buffer = [UInt8](repeating: 0, count: 64 * 1024)
+    while line.count <= Limits.configBytes {
+        let count = read(STDIN_FILENO, &buffer, buffer.count)
+        if count < 0, errno == EINTR { continue }
+        if count <= 0 { break }
+        let chunk = buffer[0..<count]
+        if let newline = chunk.firstIndex(of: UInt8(ascii: "\n")) {
+            line.append(contentsOf: chunk[..<newline])
+            return line
+        }
+        line.append(contentsOf: chunk)
+    }
+    return line.count <= Limits.configBytes ? line : Data()
+}

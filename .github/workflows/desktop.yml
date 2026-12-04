@@ -9,6 +9,7 @@ on:
   pull_request:
     paths:
       - "apps/android/**"
+      - "apps/desktop-helpers/**"
       - ".github/desktop-version.sh"
       - "native/shared/**"
       - ".github/workflows/desktop.yml"
@@ -57,7 +58,16 @@ jobs:
           version=$(bash .github/desktop-version.sh)
           echo "DESKTOP_VERSION=$version" >> "$GITHUB_ENV"
         working-directory: .
+      # Auxiliaire de connexion ENT (C++, WebView2, MSVC), rangé dans les ressources de l'app : MSI et MSIX.
+      - name: Auxiliaire de connexion ENT
+        working-directory: apps/desktop-helpers/windows
+        run: |
+          cmake -S . -B build -A x64
+          cmake --build build --config Release
+          ctest --test-dir build -C Release --output-on-failure
+          cp build/Release/jmethod-ent-login.exe ../../android/desktopApp/resources/windows/
       - run: ./gradlew --console=plain :desktopApp:packageMsi :desktopApp:createDistributable -Pjmethod.desktopVersion="$DESKTOP_VERSION"
+      - run: test -f desktopApp/build/compose/binaries/main/app/J-Method/app/resources/jmethod-ent-login.exe
       - uses: actions/upload-artifact@v4
         with:
           name: J-Method-msi
@@ -95,6 +105,31 @@ jobs:
           $publisher = if ($env:MSIX_PUBLISHER) { $env:MSIX_PUBLISHER } else { "CN=J-Method Test" }
           ./desktopApp/msix/smoke-test.ps1 -Msix "desktopApp/build/msix/J-Method-$env:DESKTOP_VERSION.msix" -Publisher $publisher
 
+  # Pull request : l'auxiliaire macOS est compilé et testé seulement s'il change (le DMG n'est construit que sur main).
+  macos-helper:
+    name: Auxiliaire ENT macOS
+    if: github.event_name == 'pull_request'
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: apps/desktop-helpers/macos
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - id: changes
+        working-directory: .
+        run: |
+          if git diff --quiet "${{ github.event.pull_request.base.sha }}" HEAD -- apps/desktop-helpers; then
+            echo "helper=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "helper=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changes.outputs.helper == 'true'
+        run: |
+          swift test
+          swift build -c release
+
   macos:
     name: Installeur macOS
     if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/desktop-v') || github.event_name == 'workflow_dispatch'
@@ -112,6 +147,13 @@ jobs:
           version=$(bash .github/desktop-version.sh)
           echo "DESKTOP_VERSION=$version" >> "$GITHUB_ENV"
         working-directory: .
+      # Auxiliaire de connexion ENT (Swift, WKWebView), rangé dans les ressources de l'app.
+      - name: Auxiliaire de connexion ENT
+        working-directory: apps/desktop-helpers/macos
+        run: |
+          swift test
+          swift build -c release
+          cp "$(swift build -c release --show-bin-path)/jmethod-ent-login" ../../android/desktopApp/resources/macos/
       - run: ./gradlew --console=plain :desktopApp:packageDmg -Pjmethod.desktopVersion="$DESKTOP_VERSION"
       - uses: actions/upload-artifact@v4
         with:
