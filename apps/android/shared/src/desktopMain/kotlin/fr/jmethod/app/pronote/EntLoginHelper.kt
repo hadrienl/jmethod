@@ -252,11 +252,17 @@ class EntLoginHelper(
         /**
          * Auxiliaire de l’app : dans les ressources de l’app (`compose.application.resources.dir`), sinon,
          * en développement (`:desktopApp:run`), le chemin donné par `JMETHOD_ENT_HELPER`.
+         *
+         * `jpackage` ne garde pas le droit d’exécution des ressources : sur macOS, l’auxiliaire embarqué
+         * arrive en `644`. Dans ce cas, il est copié dans [privateDir] (dossier de l’utilisateur, hors du
+         * paquet signé, que l’on ne modifie pas), rendu exécutable pour son seul propriétaire, puis lancé
+         * depuis là. La copie est refaite quand son contenu diffère de celui de l’app (mise à jour).
          */
         fun locate(
             resourcesDir: String? = System.getProperty("compose.application.resources.dir"),
             override: String? = System.getenv("JMETHOD_ENT_HELPER"),
             os: String = System.getProperty("os.name").orEmpty(),
+            privateDir: File? = null,
         ): File? {
             val lower = os.lowercase()
             val name = when {
@@ -265,9 +271,35 @@ class EntLoginHelper(
                 else -> return null
             }
             val bundled = resourcesDir?.takeIf { it.isNotBlank() }?.let { File(it, name) }
-            if (bundled != null && bundled.isFile && bundled.canExecute()) return bundled
+            if (bundled != null && bundled.isFile) {
+                if (bundled.canExecute()) return bundled
+                privateDir?.let { executableCopy(bundled, it) }?.let { return it }
+            }
             return override?.takeIf { it.isNotBlank() }?.let(::File)?.takeIf { it.isFile && it.canExecute() }
         }
+
+        /** Copie exécutable de [source] dans [dir], ou null si elle ne peut pas être faite. */
+        private fun executableCopy(source: File, dir: File): File? = runCatching {
+            dir.mkdirs()
+            val target = File(dir, source.name)
+            val bytes = source.readBytes()
+            if (!target.isFile || !target.readBytes().contentEquals(bytes)) {
+                val temporary = File.createTempFile(".${source.name}", ".tmp", dir)
+                try {
+                    temporary.writeBytes(bytes)
+                    java.nio.file.Files.move(
+                        temporary.toPath(), target.toPath(),
+                        java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
+                    )
+                } finally {
+                    temporary.delete()
+                }
+            }
+            target.setReadable(false, false); target.setReadable(true, true)
+            target.setWritable(false, false); target.setWritable(true, true)
+            target.setExecutable(false, false); target.setExecutable(true, true)
+            target.takeIf { it.canExecute() }
+        }.getOrNull()
     }
 }
 

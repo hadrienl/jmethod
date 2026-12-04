@@ -212,6 +212,21 @@ class EntLoginTest {
         assertTrue(EntLoginHelper.script().contains("hookAccesDepuisAppli"))
     }
 
+    @Test
+    fun aBundledHelperWithoutExecuteBitIsRunFromAPrivateCopy() {
+        val dir = temp.newFolder("packaged")
+        val bundled = File(dir, "jmethod-ent-login").apply { writeText("#!/bin/sh\necho v1\n"); setExecutable(false, false) }
+        val private = File(temp.root, "data/bin")
+        assertNull(EntLoginHelper.locate(dir.path, null, "Mac OS X"))
+        val copy = EntLoginHelper.locate(dir.path, null, "Mac OS X", private)
+        assertEquals(File(private, "jmethod-ent-login"), copy)
+        assertTrue(copy!!.canExecute())
+        assertEquals("#!/bin/sh\necho v1\n", copy.readText())
+        bundled.writeText("#!/bin/sh\necho v2\n")
+        assertEquals("#!/bin/sh\necho v2\n", EntLoginHelper.locate(dir.path, null, "Mac OS X", private)!!.readText())
+        assertTrue(private.listFiles()!!.all { it.name == "jmethod-ent-login" })
+    }
+
     /** Lance le faux auxiliaire ([FakeEntHelper]) avec un scénario ; rend les événements reçus. */
     private fun runHelper(scenario: String, persistent: Boolean = true): Triple<List<EntEvent>, JSONObject?, EntLoginHelper> {
         val dir = temp.newFolder()

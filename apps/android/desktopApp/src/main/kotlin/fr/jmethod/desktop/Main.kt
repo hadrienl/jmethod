@@ -48,7 +48,7 @@ fun main() {
         scheduler = null,
     )
     // Connexion par l’ENT : auxiliaire du système rangé dans les ressources de l’app (absent : formulaire natif seul).
-    val entPage = EntLoginHelper(EntLoginHelper.locate()?.let { listOf(it.absolutePath) }, dirs.ent)
+    val entPage = EntLoginHelper(EntLoginHelper.locate(privateDir = File(dirs.data, "bin"))?.let { listOf(it.absolutePath) }, dirs.ent)
     val identity = DesktopAppIdentity(secrets)
     val icon = DesktopPlatform::class.java.getResourceAsStream("/j-method.png")?.use { ImageIO.read(it) }?.let { BitmapPainter(it.toComposeImageBitmap()) }
 
