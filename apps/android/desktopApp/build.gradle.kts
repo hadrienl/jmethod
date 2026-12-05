@@ -49,6 +49,8 @@ dependencies {
 // Visite guidée optionnelle (captures et connexion réelle à la démonstration publique), jamais en CI :
 // ./gradlew :desktopApp:test --tests '*DesktopTour*' -Pjmethod.tour=<dossier> [-Pjmethod.demoLogin=true] [-Pjmethod.tourSize=1366x768]
 tasks.withType<Test>().configureEach {
+    // macOS : les tests d’interface restent en arrière-plan, sans icône ni prise du focus.
+    systemProperty("apple.awt.UIElement", "true")
     listOf("jmethod.tour", "jmethod.demoLogin", "jmethod.tourSize").forEach { name ->
         providers.gradleProperty(name).orNull?.let { systemProperty(name, it) }
     }

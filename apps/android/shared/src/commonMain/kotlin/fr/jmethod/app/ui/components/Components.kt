@@ -41,6 +41,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -200,12 +201,12 @@ internal fun SectionTitle(title: String, modifier: Modifier = Modifier, supporti
 
 /** Pastille de texte (étape, Jn, statut). */
 @Composable
-internal fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Modifier) {
+internal fun Pill(text: String, container: Color, content: Color, modifier: Modifier = Modifier, style: TextStyle = MaterialTheme.typography.labelMedium, maxLines: Int = 1) {
     Text(
         text,
         color = content,
-        style = MaterialTheme.typography.labelMedium,
-        maxLines = 1,
+        style = style,
+        maxLines = maxLines,
         modifier = modifier.clip(JShapes.badge).background(container).padding(horizontal = JSpacing.s, vertical = JSpacing.xs),
     )
 }
@@ -232,13 +233,10 @@ internal fun SubjectDot(hex: String?, size: Dp = 10.dp, modifier: Modifier = Mod
     Box(modifier.size(size).subjectFill(hex, CircleShape).clearAndSetSemantics {})
 }
 
-/** Liseré de matière au bord d’une carte (planning, aperçu du sélecteur), séparé du fond blanc s’il est trop clair. */
+/** Liseré de matière au bord d’une carte (planning, aperçu du sélecteur) : une seule bande, foncée si la couleur est trop claire. */
 @Composable
 internal fun SubjectStripe(hex: String, modifier: Modifier = Modifier) {
-    Row(modifier.fillMaxHeight().clearAndSetSemantics {}) {
-        Box(Modifier.width(JSpacing.xs).fillMaxHeight().background(subjectColor(hex)))
-        if (subjectNeedsOutline(hex)) Box(Modifier.width(1.dp).fillMaxHeight().background(SubjectOutlineColor))
-    }
+    Box(modifier.width(JSpacing.xs).fillMaxHeight().background(subjectColor(ColorWheel.stripe(hex))).clearAndSetSemantics {})
 }
 
 /** État vide : icône douce, titre, explication et actions facultatives. */

@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// Onglet Planning (`PlanningView.tsx`) : jour, semaine (jours empilés), mois (calendrier puis séances du jour choisi),
-/// filtres matière et étape, séances de révision et créneaux Pronote.
+/// Onglet Planning : jour et semaine en grand tableau (`PlanningTable`), mois en tableau sur grand écran ou en calendrier
+/// compact suivi du jour choisi sur écran étroit, filtres matière et étape. Très grandes tailles de texte : liste par jour.
 struct PlanningView: View {
     let app: AppModel
     @State private var mode: PlanningScreen.Mode = .week
@@ -9,7 +9,14 @@ struct PlanningView: View {
     @State private var anchor: String?
     @State private var subjectId: String?
     @State private var phase: Phase?
+    /// Incrémenté par « Aujourd'hui » : recentre la colonne d'aujourd'hui même si la semaine ne change pas.
+    @State private var recenter = 0
+    /// Bord à montrer après un changement de période par la barre des jours.
+    @State private var arrival: PlanningArrival?
+    /// Zoom du tableau, gardé pendant la session.
+    @State private var zoom = 1.0
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.horizontalSizeClass) private var sizeClass
 
     private var date: String { anchor ?? app.today }
 
@@ -26,10 +33,22 @@ struct PlanningView: View {
                     }
                     .pickerStyle(.segmented)
                     .sensoryFeedback(.selection, trigger: mode)
+                    .onChange(of: mode) { arrival = nil }
 
                     PeriodBar(period: screen.period.capitalizedFirst, onPrevious: { move(-1) }, onNext: { move(1) })
 
-                    FiltersBar(subjects: document.subjects, subjectId: $subjectId, phase: $phase)
+                    if hasTable && sizeClass == .regular {
+                        HStack(spacing: Spacing.xs) {
+                            FiltersBar(subjects: document.subjects, subjectId: $subjectId, phase: $phase)
+                            Spacer(minLength: Spacing.xs)
+                            PlanningZoomControl(zoom: $zoom)
+                        }
+                    } else {
+                        FiltersBar(subjects: document.subjects, subjectId: $subjectId, phase: $phase)
+                        if hasTable {
+                            PlanningZoomControl(zoom: $zoom).frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                    }
 
                     if document.courses.isEmpty {
                         NoCourseHint { app.openAddCourse() }
@@ -37,9 +56,15 @@ struct PlanningView: View {
 
                     switch mode {
                     case .day, .week:
-                        ForEach(screen.days) { day in
-                            PlanningDaySection(day: day, timetableInitiallyExpanded: mode == .day, app: app)
-                                .id("\(mode.rawValue)-\(day.date)")
+                        if typeSize.isAccessibilitySize {
+                            ForEach(screen.days) { day in
+                                PlanningDaySection(day: day, timetableInitiallyExpanded: mode == .day, app: app)
+                                    .id("\(mode.rawValue)-\(day.date)")
+                            }
+                        } else {
+                            PlanningTable(days: screen.days, focus: date, recenter: recenter, arrival: arrival, app: app, zoom: $zoom, onPull: pull,
+                                          onOpenDay: mode == .week ? { openDay($0) } : nil)
+                                .id("\(mode.rawValue)-\(screen.days.first?.date ?? date)")
                         }
                     case .month:
                         if typeSize.isAccessibilitySize {
@@ -47,6 +72,10 @@ struct PlanningView: View {
                             ForEach(screen.days.filter { $0.outsideMonth != true }) { day in
                                 PlanningDaySection(day: day, timetableInitiallyExpanded: false, app: app)
                             }
+                        } else if sizeClass == .regular {
+                            PlanningMonthTable(days: screen.days, focus: date, recenter: recenter, arrival: arrival, app: app, zoom: $zoom, onPull: pull,
+                                               onOpenDay: openDay)
+                                .id("month-\(screen.days.first?.date ?? date)")
                         } else {
                             MonthGrid(days: screen.days, selected: date) { anchor = $0 == app.today ? nil : $0 }
                             if let selected = PlanningScreen(mode: .day, date: date, subjectId: subjectId, phase: phase, today: app.today,
@@ -58,15 +87,20 @@ struct PlanningView: View {
                         }
                     }
                 }
-                .screenContent()
+                .screenContent(maxWidth: wide ? .infinity : Spacing.readable)
             }
             .background(Theme.background)
             .navigationTitle("Planning")
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
-                    Button("Aujourd’hui") { anchor = nil }
-                        .disabled(anchor == nil)
-                        .accessibilityHint("Revient à la période d’aujourd’hui")
+                    Button("Aujourd’hui") {
+                        arrival = nil
+                        anchor = nil
+                        recenter += 1
+                    }
+                    // En semaine et en mois, le tableau a pu défiler sans changer de période.
+                    .disabled(anchor == nil && (mode == .day || !hasTable))
+                    .accessibilityHint("Revient à la période d’aujourd’hui")
                 }
             }
         }
@@ -78,7 +112,26 @@ struct PlanningView: View {
         #endif
     }
 
+    /// Les tableaux à sept colonnes occupent toute la largeur ; les listes et le jour seul gardent une largeur lisible.
+    private var wide: Bool { mode != .day && !typeSize.isAccessibilitySize && (mode == .week || sizeClass == .regular) }
+
+    /// Un tableau (et donc son zoom) est affiché : ni la liste des très grandes tailles, ni le mois compact.
+    private var hasTable: Bool { !typeSize.isAccessibilitySize && (mode != .month || sizeClass == .regular) }
+
+    /// Barre des jours tirée au-delà du bord : on arrive par le bord opposé.
+    private func pull(_ direction: Int) {
+        move(direction)
+        arrival = direction > 0 ? .start : .end
+    }
+
+    private func openDay(_ day: String) {
+        arrival = nil
+        anchor = day == app.today ? nil : day
+        mode = .day
+    }
+
     private func move(_ direction: Int) {
+        arrival = nil
         let next = PlanningScreen.navigate(mode: mode, date: date, direction: direction)
         anchor = next == app.today ? nil : next
     }

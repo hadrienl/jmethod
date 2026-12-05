@@ -78,4 +78,31 @@ final class ColorWheelTests: XCTestCase {
             XCTAssertLessThanOrEqual(distance, 360.0 / 255, "teinte \(degree)")
         }
     }
+
+    /// Liseré d'une seule teinte, identique à Android : `SubjectStripeTest`.
+    func testStripe() {
+        XCTAssertEqual(ColorWheel.stripe("#ef4444"), "#EF4444")
+        XCTAssertEqual(ColorWheel.stripe("#000000"), "#000000")
+        for hex in ["#FFFFFF", "#FFFF00", "#94A3B8", "#38BDF8", "illisible"] {
+            XCTAssertFalse(ColorWheel.needsOutline(ColorWheel.stripe(hex)), hex)
+        }
+        XCTAssertEqual(ColorWheel.stripe("illisible"), ColorWheel.stripe("#94A3B8"))
+    }
+
+    /// Blocs du Planning : textes lisibles (4,5:1) sur leur fond teinté, quelle que soit la couleur choisie.
+    func testPlanningBlockContrast() throws {
+        XCTAssertEqual(ColorWheel.mix("#000000", "#FFFFFF", 0.5), "#808080")
+        for r in stride(from: 0, through: 255, by: 51) {
+            for g in stride(from: 0, through: 255, by: 51) {
+                for b in stride(from: 0, through: 255, by: 51) {
+                    let hex = String(format: "#%02X%02X%02X", r, g, b)
+                    let tint = ColorWheel.blockTint(hex, done: false)
+                    XCTAssertGreaterThanOrEqual(try XCTUnwrap(ColorWheel.contrast(ColorWheel.blockInk(hex), tint)), 4.5, hex)
+                    // Titre (`Theme.text`), puis tout le texte d'une séance terminée (`Theme.textSecondary`).
+                    XCTAssertGreaterThanOrEqual(try XCTUnwrap(ColorWheel.contrast("#0F172A", tint)), 4.5, hex)
+                    XCTAssertGreaterThanOrEqual(try XCTUnwrap(ColorWheel.contrast("#475569", ColorWheel.blockTint(hex, done: true))), 4.5, hex)
+                }
+            }
+        }
+    }
 }

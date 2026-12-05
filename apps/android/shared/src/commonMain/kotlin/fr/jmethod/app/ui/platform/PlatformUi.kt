@@ -36,5 +36,8 @@ expect fun VerticalScrollbar(state: androidx.compose.foundation.ScrollState, mod
 @Composable
 expect fun VerticalScrollbar(state: androidx.compose.foundation.lazy.LazyListState, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier)
 
+@Composable
+expect fun HorizontalScrollbar(state: androidx.compose.foundation.ScrollState, modifier: androidx.compose.ui.Modifier = androidx.compose.ui.Modifier)
+
 /** Ordinateur : Échap non consommée par le contenu déclenche le retour ([SystemBackHandler]) ; rien sur Android. */
 expect fun androidx.compose.ui.Modifier.escapeToBack(): androidx.compose.ui.Modifier

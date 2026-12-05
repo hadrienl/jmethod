@@ -89,7 +89,7 @@ fun AdaptiveSheet(
                 content()
             }
         }
-        SheetMode.PANE -> Column(Modifier.fillMaxSize().background(Color.White)) {
+        SheetMode.PANE -> Column(Modifier.fillMaxSize().background(Color.White).padding(top = 16.dp)) {
             SystemBackHandler(enabled = dismissOnBack, onBack = onDismissRequest)
             content()
         }

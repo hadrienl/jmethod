@@ -87,5 +87,7 @@ android {
 // Essai réel optionnel contre la démonstration publique d’Index Education (jamais en CI) :
 // ./gradlew :shared:desktopTest -Pjmethod.demoLogin=true --tests '*DemoLoginTest*'
 tasks.withType<Test>().configureEach {
+    // macOS : les tests d’interface restent en arrière-plan, sans icône ni prise du focus.
+    systemProperty("apple.awt.UIElement", "true")
     providers.gradleProperty("jmethod.demoLogin").orNull?.let { systemProperty("jmethod.demoLogin", it) }
 }

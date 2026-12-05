@@ -27,6 +27,7 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performKeyInput
@@ -166,6 +167,15 @@ class DesktopTour {
                 waitForText("Devoirs")
                 shot(dir, "wide-$wideW-agenda")
                 tab("Planning"); shot(dir, "wide-$wideW-planning")
+                onNodeWithText("Mois").performClick(); waitForIdle(); shot(dir, "wide-$wideW-planning-month")
+                repeat(3) { onNodeWithContentDescription("Zoom avant").performClick() }
+                waitForIdle(); shot(dir, "wide-$wideW-planning-month-zoom")
+                onNodeWithContentDescription("Zoom, 160 %, revenir à 100 %").performClick(); waitForIdle()
+                onNodeWithText("Jour").performClick(); waitForIdle(); shot(dir, "wide-$wideW-planning-day")
+                onNodeWithText("Semaine").performClick(); waitForIdle()
+                repeat(3) { onNodeWithContentDescription("Zoom avant").performClick() }
+                waitForIdle(); shot(dir, "wide-$wideW-planning-zoom")
+                onNodeWithContentDescription("Zoom, 160 %, revenir à 100 %").performClick(); waitForIdle()
                 tab("Mes cours"); shot(dir, "wide-$wideW-courses")
                 onAllNodesWithText("Additionner des fractions").onFirst().performClick()
                 waitForIdle(); shot(dir, "wide-$wideW-courses-two-pane")
@@ -206,6 +216,12 @@ class DesktopTour {
                 assertTodayHeader(inline = false)
                 shot(dir, "compact-390-today")
                 tab("Planning"); shot(dir, "compact-390-planning")
+                onNodeWithText("Mois").performClick(); waitForIdle(); shot(dir, "compact-390-planning-month")
+                onNodeWithText("Jour").performClick(); waitForIdle(); shot(dir, "compact-390-planning-day")
+                onNodeWithText("Semaine").performClick(); waitForIdle()
+                repeat(3) { onNodeWithContentDescription("Zoom avant").performClick() }
+                waitForIdle(); shot(dir, "compact-390-planning-zoom")
+                onNodeWithContentDescription("Zoom, 160 %, revenir à 100 %").performClick(); waitForIdle()
                 tab("Mes cours"); shot(dir, "compact-390-courses")
                 onAllNodesWithText("Additionner des fractions").onFirst().performClick()
                 waitForIdle(); shot(dir, "compact-390-course-sheet")
