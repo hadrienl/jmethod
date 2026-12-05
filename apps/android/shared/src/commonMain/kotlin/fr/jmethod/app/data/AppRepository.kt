@@ -52,7 +52,7 @@ class AppRepository(
     suspend fun current(): AppDocument = document.filterNotNull().first()
 
     /** Première ouverture fonctionnelle ou retour au premier plan : avant toute reprise Pronote. */
-    suspend fun openRevisionDay(): AppDocument = update { fr.jmethod.app.domain.RevisionStreak.reconcile(it, clock.now(), openCurrent = true) }
+    suspend fun openRevisionDay(): AppDocument = update { fr.jmethod.app.domain.RevisionStreak.reconcile(it, clock.now(), openCurrent = true).let { doc -> doc.copy(usageDays = fr.jmethod.app.domain.TodayDashboard.recordUsage(doc.usageDays, clock.today().toString())) } }
 
     suspend fun recordTodayVisit() = update { document ->
         val day = clock.today().toString()

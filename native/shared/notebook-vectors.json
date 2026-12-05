@@ -205,7 +205,8 @@
       "PageInfosPerso",
       "Navigation",
       "PageEmploiDuTemps",
-      "PageCahierDeTexte"
+      "PageCahierDeTexte",
+      "DernieresNotes"
     ],
     "pageCahierDeTexte": {
       "allowedOnglets": [

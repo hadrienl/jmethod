@@ -34,8 +34,12 @@ object AppDocumentCodec {
         val visit = root["todayWidgetVisit"]?.let { value ->
             runCatching { json.decodeFromJsonElement(fr.jmethod.app.domain.TodayWidgetVisit.serializer(), value) }.getOrNull()
         }
-        val document = json.decodeFromJsonElement(AppDocument.serializer(), JsonObject(root - "todayWidgetVisit"))
-            .copy(todayWidgetVisit = visit)
+        val grades = root["schoolGrades"]?.let { runCatching { json.decodeFromJsonElement(fr.jmethod.app.model.SchoolGrades.serializer(), it) }.getOrNull() }
+        val days = (root["usageDays"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull {
+            (it as? kotlinx.serialization.json.JsonPrimitive)?.takeIf { value -> value.isString }?.content
+        }
+        val document = json.decodeFromJsonElement(AppDocument.serializer(), JsonObject(root - setOf("todayWidgetVisit", "schoolGrades", "usageDays")))
+            .copy(todayWidgetVisit = visit, schoolGrades = grades, usageDays = days)
         if (document.schemaVersion !in 1..3) throw UnsupportedVersion()
         // Un journal incohérent ne doit pas coûter tout le document : un nouveau suivi démarre à la prochaine ouverture.
         val streak = document.streakState
@@ -60,6 +64,7 @@ object AppDocumentCodec {
                     if (document.todayWidgetVisit != null) put("todayWidgetVisit", full.getValue("todayWidgetVisit"))
                 }
             }
+            if (document.usageDays.isNotEmpty()) put("usageDays", full.getValue("usageDays"))
             // `notebookImports` (cahier de textes → cours) seulement s’il existe : ignoré par le web.
             val keys = listOf("courses", "revisions", "subjects", "settings") + if (document.notebookImports.isEmpty()) emptyList() else listOf("notebookImports")
             for (key in keys) {

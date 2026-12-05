@@ -221,7 +221,11 @@ final class AppModel {
 
     func openRevisionDay() {
         guard loadState == .ready, sceneVisible else { return }
-        do { try prepareRevisionDays(openCurrent: true) }
+        do {
+            try prepareRevisionDays(openCurrent: true)
+            let days = TodayDashboard.recordUsage(document.usageDays, today: today)
+            if days != document.usageDays { document.usageDays = days; persist() }
+        }
         catch { showToast("Journée non enregistrée", error.localizedDescription, warning: true) }
     }
 
@@ -451,7 +455,11 @@ final class AppModel {
             toast = .init(title: "Feuille conservée", message: "Cette feuille appartient à un programme. Son historique et ses documents sont conservés.", kind: .info)
             return
         }
-        do { try prepareRevisionDays(openCurrent: true) }
+        do {
+            try prepareRevisionDays(openCurrent: true)
+            let days = TodayDashboard.recordUsage(document.usageDays, today: today)
+            if days != document.usageDays { document.usageDays = days; persist() }
+        }
         catch { showToast("Suppression impossible", error.localizedDescription, warning: true); return }
         let removed = course(id: id)
         let result = CourseDeletion.apply(courseId: id, courses: document.courses, revisions: document.revisions)
@@ -738,9 +746,19 @@ final class AppModel {
         toast = .init(title: "Pronote synchronisé", message: "\(events.count) créneau\(events.count > 1 ? "x" : "") importé\(events.count > 1 ? "s" : "") dans ton planning.", kind: .success)
     }
 
+    func prepareSchoolGrades(scope: String) {
+        if let old = document.schoolGrades, old.scope != scope { document.schoolGrades = nil; persist() }
+    }
+    func applySchoolGrades(_ read: SchoolGrades, scope: String) {
+        var snapshot = read; snapshot.scope = scope
+        document.schoolGrades = snapshot.retainingHistory(document.schoolGrades)
+        persist()
+    }
+
     /// Oubli du compte : les créneaux importés de Pronote sont retirés du téléphone.
     func clearPronoteData() {
         document.pronoteEvents = []
+        document.schoolGrades = nil
         document.settings.lastPronoteSync = nil
         persist()
     }

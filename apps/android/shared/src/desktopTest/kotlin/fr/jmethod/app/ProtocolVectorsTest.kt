@@ -154,7 +154,7 @@ class ProtocolVectorsTest {
         val safety = vectors.getJSONObject("safety")
         val allowed = safety.getJSONArray("readOnlyFunctionIds").let { a -> (0 until a.length()).map { a.getString(it) }.toSet() }
         // Jalon 5 : `PageCahierDeTexte` ajouté à la liste blanche (notebook-reference.md, section 1).
-        assertEquals(allowed + "PageCahierDeTexte", PronotePolicy.allowedFunctions)
+        assertEquals(allowed + setOf("PageCahierDeTexte", "DernieresNotes"), PronotePolicy.allowedFunctions)
         val rejected = safety.getJSONArray("rejectedFunctionExamples")
         for (i in 0 until rejected.length()) assertFalse(rejected.getString(i) in PronotePolicy.allowedFunctions)
     }

@@ -66,7 +66,16 @@ class AppContainer(
     /** Déconnexion : créneaux importés et date de synchronisation retirés ; cours et révisions restent. */
     suspend fun clearLessons() {
         repository.update { document ->
-            document.copy(pronoteEvents = emptyList(), settings = document.settings.copy(lastPronoteSync = null))
+            document.copy(pronoteEvents = emptyList(), schoolGrades = null, settings = document.settings.copy(lastPronoteSync = null))
+        }
+    }
+
+    suspend fun storeGrades(key: String, read: fr.jmethod.app.model.SchoolGrades?, stillValid: () -> Boolean) {
+        repository.update { document ->
+            if (!stillValid()) document else {
+                val old = document.schoolGrades?.takeIf { it.scope == key }
+                document.copy(schoolGrades = read?.retainingHistory(old) ?: old)
+            }
         }
     }
 

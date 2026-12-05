@@ -53,59 +53,48 @@ struct TodayWidgetCard: View {
             let title = switch state.mode {
             case .resume: "Reprendre"
             case .progress, .planActive: "Continuer"
-            default: "Commencer"
+            default: "Commencer ma séance"
             }
             return (title, { onStart(id) })
         }
     }
 
     var body: some View {
-        let waitingForData = refreshing && state.remaining == 0 && (state.mode == .rest || state.mode == .returned)
+        let next = state.next
+        let course = document.courses.first { $0.id == next?.courseId }
+        let subject = document.subjects.first { $0.id == course?.subjectId }
+        let hex = subject?.color ?? "#8B5CF6"
+        let tint = Color(hex: hex)
+        let ink = Color(hex: ColorWheel.blockInk(hex))
+        let waiting = refreshing && state.remaining == 0 && (state.mode == .rest || state.mode == .returned)
         VStack(alignment: .leading, spacing: Spacing.m) {
-            if offline || refreshing {
-                Text(refreshing ? "Actualisation de ton programme…" : "Hors ligne · Programme enregistré sur cet appareil")
-                    .font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-            HStack(alignment: .center, spacing: Spacing.m) {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(waitingForData ? "Ton programme du soir" : title)
-                        .font(.title2.bold()).foregroundStyle(Theme.violetDeep).accessibilityAddTraits(.isHeader)
-                    if !waitingForData { Text(message).foregroundStyle(Theme.textSecondary) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if !typeSize.isAccessibilitySize {
-                    ViewThatFits(in: .horizontal) {
-                        illustration.frame(width: 112, height: 112)
-                        illustration.frame(width: 72, height: 72)
+            Text(next == nil ? "TON PROGRAMME" : "TON PROCHAIN PETIT PAS").font(.caption.weight(.bold)).tracking(1).foregroundStyle(ink)
+            if offline || refreshing { Text(refreshing ? "Actualisation de ton programme…" : "Hors ligne · Programme enregistré sur cet appareil").font(.footnote).foregroundStyle(Theme.textSecondary) }
+            HStack(spacing: Spacing.m) {
+                if !typeSize.isAccessibilitySize { SubjectArtwork(subject: subject).frame(width: 96, height: 110) }
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    if let next, let course {
+                        Text([subject?.name, next.stepLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
+                        Text(course.title).font(.title2.bold()).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                        Text(ExpectedLevel.of(next) == nil ? "Découvre ce cours, puis valide ta séance." : "Tu l’as déjà appris. Voyons ce qu’il t’en reste.").font(.callout).foregroundStyle(Theme.textSecondary)
+                        Text([Constants.todayPhase(next.phase).label, RevisionProgrammes.references(next, courses: document.courses)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(ink)
+                    } else {
+                        Text(waiting ? "Ton programme du soir" : title).font(.title2.bold()).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     }
-                }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            if state.removedFromPlan > 0 {
-                Text("Séances retirées de ta sélection car elles ne sont plus disponibles : \(state.removedFromPlan).")
-                    .font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-            if state.completed > 0, state.remaining > 0, state.mode == .progress || state.mode == .planActive {
-                ProgressView(value: Double(state.completed), total: Double(state.completed + state.remaining))
-                    .tint(Theme.violet)
-            }
-            if let next = state.next, let course = document.courses.first(where: { $0.id == next.courseId }) {
-                Text(widgetRevisionLabel(next, course: course, document: document)).font(.subheadline.weight(.semibold))
-                Text(course.title).font(.callout)
-            }
-            Button(action.0, action: action.1).buttonStyle(.borderedProminent).tint(Theme.violet)
-            if let next = state.next, let course = document.courses.first(where: { $0.id == next.courseId }),
-               RevisionSession.hasDocuments(course) {
-                Button("Revoir le cours") { onReview(next.id) }.buttonStyle(.bordered)
-            }
+            if state.removedFromPlan > 0 { Text("Séances retirées de ta sélection car elles ne sont plus disponibles : \(state.removedFromPlan). Seules les séances disponibles restent dans ta reprise.").font(.footnote).foregroundStyle(Theme.textSecondary) }
+            Divider().overlay(tint.opacity(0.15))
+            Text(message).font(.subheadline).foregroundStyle(ink)
+            Button(action.0, action: action.1).buttonStyle(.borderedProminent).tint(Theme.violet).controlSize(.large)
+            if let next, RevisionSession.hasDocuments(course) { Button("Revoir le cours") { onReview(next.id) }.buttonStyle(.bordered) }
             if state.mode == .planActive { Button("Modifier ma reprise", action: onPrepare) }
+            if state.completed + state.remaining > 0 { ProgressView(value: Double(state.completed), total: Double(state.completed + state.remaining)).tint(tint) }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(padding: Spacing.l, fill: Theme.violetTrack)
+        .panel(padding: Spacing.l, fill: Color(hex: ColorWheel.mix("#FFFFFF", hex, 0.08)), stroke: tint.opacity(0.25))
     }
 
-    private var illustration: some View {
-        Image("widget_\(state.mode.art)").resizable().scaledToFit().accessibilityHidden(true)
-    }
 }
 
 struct TodayResumeSheet: View {
