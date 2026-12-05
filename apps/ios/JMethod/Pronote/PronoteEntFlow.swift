@@ -57,6 +57,14 @@ final class PronoteEntFlow: EntPageDriver {
     }
 
     static let handlerName = "jmethodEnt"
+
+    /// Complément du User-Agent (#36). Le serveur Pronote refuse un User-Agent WebKit sans
+    /// `Version/… Safari/…` (« Votre navigateur est incompatible ») ; c'est celui de WKWebView par défaut,
+    /// et sur iPad il se présente en plus comme un Mac. On reprend la fin du User-Agent de Safari.
+    static func applicationNameForUserAgent(phone: Bool, systemMajorVersion: Int) -> String {
+        let version = "Version/\(max(systemMajorVersion, 11)).0"
+        return phone ? "\(version) Mobile/15E148 Safari/604.1" : "\(version) Safari/605.1.15"
+    }
     /// Magasin WebKit fixe, propre à ce parcours (« Rester connecté »).
     nonisolated static let storeIdentifier = UUID(uuidString: "5E0B6C2D-3A4F-4B8E-9C71-2D6F8A1B4E30")!
     nonisolated static let maximumMessageBytes = 4096
@@ -125,6 +133,9 @@ final class PronoteEntFlow: EntPageDriver {
         let configuration = WKWebViewConfiguration()
         let store: WKWebsiteDataStore = attempt.persistent ? WKWebsiteDataStore(forIdentifier: Self.storeIdentifier) : .nonPersistent()
         configuration.websiteDataStore = store
+        configuration.applicationNameForUserAgent = Self.applicationNameForUserAgent(
+            phone: UIDevice.current.userInterfaceIdiom == .phone,
+            systemMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
         let coordinator = Coordinator(self)
         self.coordinator = coordinator
         let content = WKUserContentController()

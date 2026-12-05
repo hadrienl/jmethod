@@ -40,6 +40,9 @@ final class LoginController: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         configuration.userContentController.addUserScript(script)
         configuration.userContentController.add(MessageProxy(owner: self), name: "jmethodEnt")
         configuration.preferences.javaScriptCanOpenWindowsAutomatically = true
+        // Pronote refuse le User-Agent nu de WKWebView (#36) : il lui faut le jeton Safari.
+        configuration.applicationNameForUserAgent =
+            safariApplicationName(systemMajorVersion: ProcessInfo.processInfo.operatingSystemVersion.majorVersion)
 
         // Taille non nulle même masquée : la page se charge et s'exécute normalement.
         webView = WKWebView(frame: NSRect(x: 0, y: 0, width: 520, height: 720), configuration: configuration)
@@ -49,7 +52,6 @@ final class LoginController: NSObject, NSApplicationDelegate, NSWindowDelegate, 
         buildWindow()
 
         if config.visible { show() } else { scheduleSilentReveal() }
-        // User-Agent par défaut du moteur : la page appelle son point d'entrée quel qu'il soit.
         guard let url = URL(string: config.url) else { return finish(.error(ErrorCode.automationFailed)) }
         webView.load(URLRequest(url: url))
     }

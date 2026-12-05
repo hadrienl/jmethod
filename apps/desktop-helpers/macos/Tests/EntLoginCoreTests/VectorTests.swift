@@ -101,4 +101,10 @@ final class VectorTests: XCTestCase {
         XCTAssertNil(PageURL("http://demo.index-education.net/"))
         XCTAssertEqual(PageURL("https://demo.index-education.net")?.path, "/")
     }
+
+    /// #36 : le User-Agent doit porter le jeton Safari que le serveur Pronote exige.
+    func testSafariApplicationName() {
+        XCTAssertEqual(safariApplicationName(systemMajorVersion: 27), "Version/27.0 Safari/605.1.15")
+        XCTAssertEqual(safariApplicationName(systemMajorVersion: 10), "Version/11.0 Safari/605.1.15")
+    }
 }
