@@ -54,7 +54,7 @@ Rejet silencieux sauf si : cadre principal ; URL courante de la vue = page mobil
 2. Session web (voir « Session ») : effacer les **seuls cookies de l'hôte Pronote**, puis y poser (chemin `/`, `Secure`, 5 minutes) :
    - avec `jetonCAS` : `validationAppliMobile=<jetonCAS>`, `uuidAppliMobile=<UUID appli>`, `ielang=1036`, et `appliMobile` expiré ;
    - sans `jetonCAS` : `appliMobile=1`, `ielang=1036`.
-3. Charger `<racine>/mobile.<eleve|parent>.html?fd=1` avec le User-Agent par défaut du moteur (pas l'UA bureau imposé par `PronoteWebFlow`).
+3. Charger `<racine>/mobile.<eleve|parent>.html?fd=1` avec le User-Agent du moteur, complété du jeton Safari sur iOS et macOS (`applicationNameForUserAgent` : `Version/<version du système>.0 Safari/605.1.15`, ou `… Mobile/15E148 Safari/604.1` sur iPhone ; pas l'UA bureau imposé par `PronoteWebFlow`). Le serveur Pronote refuse le User-Agent nu de WKWebView (`… AppleWebKit/605.1.15 (KHTML, like Gecko)`) avec « Votre navigateur est incompatible avec ce site » (#36) ; Android et WebView2 portent déjà `Chrome/…`.
 4. Navigation : `https` seulement (aucun `http`, schéma personnalisé ni téléchargement) ; `window.open` et `target=_blank` sont chargés dans la même vue ; aucune ouverture du navigateur externe.
 5. Sur `token` : arrêter le chargement, fermer et détruire la vue, puis appeler le login natif par jeton avec
    `Credentials(url = <racine>/mobile.<page>?fd=1&bydlg=A6ABB224-12DD-4E31-AD3E-8A39A1C2C335&login=true, username = login, password = token, uuid = UUID appli)`.

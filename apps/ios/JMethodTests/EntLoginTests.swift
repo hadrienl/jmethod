@@ -91,6 +91,14 @@ final class EntBridgeTests: XCTestCase {
         XCTAssertFalse(flow.isActive)
     }
 
+    /// #36 : sans jeton Safari, le serveur Pronote affiche « Votre navigateur est incompatible ».
+    func testUserAgentCarriesSafari() {
+        XCTAssertEqual(PronoteEntFlow.applicationNameForUserAgent(phone: true, systemMajorVersion: 26),
+                       "Version/26.0 Mobile/15E148 Safari/604.1")
+        XCTAssertEqual(PronoteEntFlow.applicationNameForUserAgent(phone: false, systemMajorVersion: 26),
+                       "Version/26.0 Safari/605.1.15")
+    }
+
     func testCookies() throws {
         let now = Date(timeIntervalSince1970: 1_796_000_000)
         let uuid = "6F1C2A4B-0D3E-4F5A-8B9C-0123456789AB"

@@ -296,3 +296,10 @@ public func jsonString(_ value: String) -> String {
     }
     return out + "\""
 }
+
+/// Complément du User-Agent de WebKit (#36). Sans `Version/… Safari/…`, le User-Agent par défaut de
+/// WKWebView sur Mac (`… AppleWebKit/605.1.15 (KHTML, like Gecko)`) est refusé par le serveur Pronote,
+/// qui affiche « Votre navigateur est incompatible avec ce site ». Version de Safari = version du système.
+public func safariApplicationName(systemMajorVersion: Int) -> String {
+    "Version/\(max(systemMajorVersion, 11)).0 Safari/605.1.15"
+}
