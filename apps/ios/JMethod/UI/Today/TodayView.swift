@@ -23,7 +23,7 @@ struct TodayView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Spacing.l) {
                         TodayHeader(date: screen.headerDate,
-                                    flame: RevisionStreak.summary(document.streakState, date: app.today))
+                                    usageDays: TodayDashboard.usageCount(document.usageDays))
                         TodayWidgetCard(state: TodayWidgetState(day: app.today, programme: screen.programme, document: document),
                                         document: document, offline: offline, refreshing: refreshing,
                                         onStart: { app.presented = .score(revisionId: $0) },
@@ -33,8 +33,7 @@ struct TodayView: View {
                                             programmeExpanded = true
                                             reader.scrollTo("programme", anchor: .top)
                                         })
-                        TomorrowSection(screen: screen, courseFor: { RevisionSession.courseForSlot($0, courses: document.courses, subjects: document.subjects) },
-                                        onAddCourse: { app.openAddCourse(from: $0) }, onOpenCourse: { app.presented = .course(courseId: $0.id) })
+                        TodayDashboardCards(document: document, today: app.today)
                         VStack(alignment: .leading, spacing: Spacing.s) {
                             ProgrammeToggle(summary: screen.programme.due.isEmpty ? "Tout est fait" : screen.dueLabel, expanded: programmeExpanded) {
                                 if reduceMotion {
@@ -56,9 +55,11 @@ struct TodayView: View {
                             }
                         }
                         .id("programme")
+                        TomorrowSection(screen: screen, courseFor: { RevisionSession.courseForSlot($0, courses: document.courses, subjects: document.subjects) },
+                                        onAddCourse: { app.openAddCourse(from: $0) }, onOpenCourse: { app.presented = .course(courseId: $0.id) })
                     }
                     .padding(.top, Spacing.s)
-                    .screenContent()
+                    .screenContent(maxWidth: 1120)
                 }
             }
             .background(Theme.background)
@@ -129,45 +130,15 @@ private struct AllDoneBanner: View {
 
 private struct TodayHeader: View {
     let date: String
-    let flame: RevisionStreak.Summary
-    @Environment(\.dynamicTypeSize) private var typeSize
-
+    let usageDays: Int
     var body: some View {
-        ViewThatFits(in: .horizontal) {
-            if !typeSize.isAccessibilitySize {
-                HStack(alignment: .top, spacing: Spacing.l) {
-                    VStack(alignment: .leading, spacing: Spacing.s) {
-                        dateLabel
-                        intro
-                    }
-                    .frame(minWidth: 230, maxWidth: .infinity, alignment: .leading)
-                    RevisionFlameCard(summary: flame)
-                        .frame(minWidth: 300, maxWidth: .infinity)
-                }
-            }
-            VStack(alignment: .leading, spacing: Spacing.m) {
-                dateLabel
-                RevisionFlameCard(summary: flame)
-                intro
-            }
-        }
-    }
-
-    private var dateLabel: some View {
-        Text(date.capitalizedFirst)
-            .font(.subheadline.weight(.semibold))
-            .foregroundStyle(Theme.textSecondary)
-    }
-
-    private var intro: some View {
-        VStack(alignment: .leading, spacing: Spacing.xs) {
-            (Text("Un petit pas, ") + Text("chaque jour.").foregroundColor(Theme.violet))
-                .font(.largeTitle.weight(.bold))
-                .foregroundStyle(Theme.text)
-                .accessibilityAddTraits(.isHeader)
-            Text("Ce soir, prépare tes révisions pour demain.")
-                .font(.body)
-                .foregroundStyle(Theme.textSecondary)
+        HStack(alignment: .top, spacing: Spacing.m) {
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                Text(date.capitalizedFirst).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                (Text("À ton rythme. ") + Text("Tu progresses.").foregroundColor(Theme.violet))
+                    .font(.largeTitle.weight(.bold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            UsageFlame(days: usageDays)
         }
     }
 }

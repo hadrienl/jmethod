@@ -78,7 +78,7 @@ compose.desktop {
             appResourcesRootDir.set(project.file("resources"))
             // Modules du JDK embarqué en plus de ceux de Compose : suggestRuntimeModules (java.instrument,
             // jdk.unsupported), HTTPS ECDHE (jdk.crypto.ec), lecteurs d’écran Windows (jdk.accessibility).
-            modules("java.instrument", "java.naming", "jdk.accessibility", "jdk.crypto.ec", "jdk.unsupported")
+            modules("java.instrument", "java.naming", "jdk.accessibility", "jdk.crypto.ec", "jdk.unsupported", "jdk.localedata")
             windows {
                 menuGroup = "Méthodolo J"
                 perUserInstall = true

@@ -168,6 +168,8 @@ class PronoteConnectionController(
     private val entScript: () -> String = { "" },
     /** `infoMobileApp.json` relu au début de chaque connexion par l’ENT (`jetonCAS` frais). */
     private val directory: SchoolDirectoryClient? = null,
+    private val fetchSchoolGrades: Boolean = false,
+    private val storeGrades: suspend (String, fr.jmethod.app.model.SchoolGrades?, () -> Boolean) -> Unit = { _, _, _ -> },
 ) {
     private val direct = loginFlow == LoginFlow.DIRECT
     private val state = MutableStateFlow(PronoteUiState(entAvailable = entPage.available))
@@ -1172,6 +1174,10 @@ class PronoteConnectionController(
         current.binding.attempt = attempt
         state.update { it.copy(busy = true, isError = false, title = "Synchronisation", message = "Lecture de l’emploi du temps des 14 prochains jours…") }
         try {
+            if (fetchSchoolGrades) {
+                val wanted = childId ?: synchronized(guard.vaultLock) { vault.selectedChildId() } ?: connection.selectedChildId
+                storeGrades(connection.gradeScopeFor(wanted).orEmpty(), null) { attempt == generation.get() && session === current && !current.binding.disconnected() }
+            }
             val lessons = guard.mutex.withLock {
                 withContext(io) {
                     val wanted = childId ?: synchronized(guard.vaultLock) { vault.selectedChildId() }
@@ -1188,6 +1194,23 @@ class PronoteConnectionController(
                 it.copy(busy = false, isError = false, reconnecting = false, hasSavedSession = true, access = AccessPhase.CONNECTED,
                     title = "Pronote connecté", message = "Emploi du temps à jour.",
                     account = PronoteAccount(connection.accountName, connection.children, connection.selectedChildId))
+            }
+            if (fetchSchoolGrades) {
+                val child = connection.selectedChildId
+                val key = connection.gradeScope.orEmpty()
+                val valid = { attempt == generation.get() && session === current && !current.binding.disconnected() && connection.selectedChildId == child && synchronized(guard.vaultLock) { vault.selectedChildId() } in listOf(null, child) }
+                storeGrades(key, null, valid)
+                if (key.isNotEmpty()) try {
+                    val grades = guard.mutex.withLock { withContext(io) { withSession(current) { connection.grades(today()) } } }
+                    if (valid()) storeGrades(key, grades, valid)
+                } catch (error: CancellationException) { throw error }
+                catch (error: Exception) {
+                    // Notes absentes pour ce compte (onglet masqué, aucune période) : état durable, aucune alerte.
+                    if ((error as? PronoteException)?.code != "grades-unavailable") {
+                        noteThrottle(error)
+                        if (valid()) state.update { it.copy(message = "Emploi du temps à jour. Notes non actualisées : réessaie plus tard.") }
+                    }
+                }
             }
         } catch (_: CancellationException) {
         } catch (error: Exception) {

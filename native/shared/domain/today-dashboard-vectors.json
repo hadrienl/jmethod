@@ -1,0 +1,206 @@
+{
+  "schemaVersion": 1,
+  "synthetic": true,
+  "period": {
+    "N": "p1",
+    "L": "1er trimestre",
+    "dateDebut": {
+      "V": "01/09/2026"
+    },
+    "dateFin": {
+      "V": "20/12/2026"
+    }
+  },
+  "grades": {
+    "moyGenerale": {
+      "V": "15,53"
+    },
+    "listeServices": {
+      "V": [
+        {
+          "N": "s1",
+          "L": "MATHEMATIQUES",
+          "moyEleve": {
+            "V": "8,2"
+          },
+          "baremeMoyEleve": {
+            "V": "10"
+          }
+        },
+        {
+          "N": "s2",
+          "L": "FRANCAIS",
+          "moyEleve": {
+            "V": "NN"
+          },
+          "baremeMoyEleve": {
+            "V": "20"
+          }
+        }
+      ]
+    },
+    "listeDevoirs": {
+      "V": [
+        {
+          "N": "n1",
+          "service": {
+            "V": {
+              "N": "s1",
+              "L": "MATHEMATIQUES"
+            }
+          },
+          "date": {
+            "V": "03/12/2026"
+          },
+          "note": {
+            "V": "8"
+          },
+          "bareme": {
+            "V": "10"
+          },
+          "coefficient": "0,5",
+          "commentaire": "Contrôle"
+        },
+        {
+          "N": "n2",
+          "service": {
+            "V": {
+              "N": "s1",
+              "L": "MATHEMATIQUES"
+            }
+          },
+          "date": {
+            "V": "04/12/2026"
+          },
+          "note": {
+            "V": "0"
+          },
+          "bareme": {
+            "V": "20"
+          },
+          "coefficient": "2"
+        },
+        {
+          "N": "n3",
+          "service": {
+            "V": {
+              "N": "s2",
+              "L": "FRANCAIS"
+            }
+          },
+          "date": {
+            "V": "04/12/2026"
+          },
+          "note": {
+            "V": "Abs"
+          },
+          "bareme": {
+            "V": "20"
+          },
+          "estFacultatif": true
+        },
+        null,
+        {
+          "N": "n4",
+          "service": {
+            "V": {
+              "N": "s2",
+              "L": "FRANCAIS"
+            }
+          },
+          "date": {
+            "V": "04/12/2026"
+          },
+          "note": {
+            "V": "15"
+          },
+          "bareme": {
+            "V": "0"
+          },
+          "estBonus": true
+        }
+      ]
+    }
+  },
+  "document": {
+    "initialized": true,
+    "courses": [
+      {
+        "id": "c1",
+        "subjectId": "maths",
+        "chapter": "",
+        "courseNumber": 1,
+        "title": "Cours",
+        "date": "2026-12-05",
+        "createdAt": "2026-12-05T00:00:00Z"
+      }
+    ],
+    "revisions": [
+      {
+        "id": "a",
+        "score": 80,
+        "stepLabel": "J3",
+        "status": "completed",
+        "scheduledDate": "2026-12-05",
+        "courseId": "c1",
+        "stepIndex": 1,
+        "phase": "consolidation",
+        "completedDate": "2026-12-05"
+      },
+      {
+        "id": "b",
+        "score": 0,
+        "stepLabel": "J3",
+        "status": "completed",
+        "scheduledDate": "2026-12-05",
+        "courseId": "c1",
+        "stepIndex": 1,
+        "phase": "consolidation",
+        "completedDate": "2026-12-05"
+      },
+      {
+        "id": "zero",
+        "score": 20,
+        "stepLabel": "J0",
+        "status": "completed",
+        "scheduledDate": "2026-12-05",
+        "courseId": "c1",
+        "stepIndex": 1,
+        "phase": "consolidation",
+        "completedDate": "2026-12-05"
+      },
+      {
+        "id": "pending",
+        "score": 99,
+        "stepLabel": "J3",
+        "status": "pending",
+        "scheduledDate": "2026-12-05",
+        "courseId": "c1",
+        "stepIndex": 1,
+        "phase": "consolidation"
+      },
+      {
+        "id": "future",
+        "score": 100,
+        "stepLabel": "J3",
+        "status": "completed",
+        "scheduledDate": "2026-12-05",
+        "courseId": "c1",
+        "stepIndex": 1,
+        "phase": "consolidation",
+        "completedDate": "2026-12-06"
+      },
+      {
+        "id": "orphan",
+        "score": 100,
+        "stepLabel": "J3",
+        "status": "completed",
+        "scheduledDate": "2026-12-05",
+        "courseId": "missing",
+        "stepIndex": 1,
+        "phase": "consolidation",
+        "completedDate": "2026-12-05"
+      }
+    ]
+  }
+}

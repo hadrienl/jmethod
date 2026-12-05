@@ -13,6 +13,11 @@ enum PreviewFixture {
     @MainActor
     static func makeModel(now: Date = Date()) -> AppModel {
         let url = FileManager.default.temporaryDirectory.appendingPathComponent("jmethod-preview-fixture.json", isDirectory: false)
+        // Les snapshots migrés de cet aperçu ne doivent pas prendre le pas sur le nouveau jeu synthétique.
+        for suffix in ["-v2.json", "-v3.json"] {
+            let migrated = url.deletingLastPathComponent().appendingPathComponent(url.deletingPathExtension().lastPathComponent + suffix)
+            if FileManager.default.fileExists(atPath: migrated.path) { try? FileManager.default.removeItem(at: migrated) }
+        }
         if let data = try? DocumentStore.encode(document(today: SchoolDay.today(now: now))) {
             try? data.write(to: url, options: .atomic)
         }
@@ -122,6 +127,11 @@ enum PreviewFixture {
         if let key = courses.first(where: { $0.id == "fixture-maths-1" })?.source?.sessionKey {
             document.notebookImports[key] = NotebookImport(status: .created, courseId: "fixture-maths-1", at: AppModel.isoString(Date()))
         }
+        document.usageDays = (0..<7).compactMap { SchoolDay.adding(-$0, to: today) }
+        document.schoolGrades = SchoolGrades(scope: "preview", periodId: "preview", period: "Trimestre d’exemple", readAt: Backup.isoMillis(Date()), average: 15.53,
+            marks: [SchoolMark(id: "preview-note", subject: "Mathématiques", date: today, value: 16, outOf: 20, coefficient: 1, description: "Contrôle d’exemple", bonus: false, optional: false)],
+            subjects: [SchoolSubjectAverage(id: "maths", subject: "Mathématiques", value: 16.4), SchoolSubjectAverage(id: "francais", subject: "Français", value: 15.3)],
+            history: [SchoolAveragePoint(day: SchoolDay.adding(-2, to: today)!, value: 14.8), SchoolAveragePoint(day: SchoolDay.adding(-1, to: today)!, value: 15.1), SchoolAveragePoint(day: today, value: 15.53)])
         return document
     }
 

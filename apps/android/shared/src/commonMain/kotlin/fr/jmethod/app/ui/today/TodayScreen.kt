@@ -137,72 +137,27 @@ fun TodayScreen(
     var programmeOpen by rememberSaveable { mutableStateOf(false) }
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val timetableScroll = rememberScrollState()
-    val twoColumns = LocalContentWidth.current >= TwoColumnWidth && LocalDensity.current.fontScale <= 1.3f
-    val padding = screenPadding(contentPadding, 24.dp)
-    val tomorrow: @Composable () -> Unit = {
-        TomorrowClasses(model, onViewCourse) { id ->
-            state.document.pronoteEvents.firstOrNull { it.id == id }?.let(onAddCourse)
-        }
-    }
-    Row(
-        Modifier.fillMaxSize().padding(horizontal = LocalScreenGutter.current),
-        horizontalArrangement = Arrangement.spacedBy(if (twoColumns) JSpacing.l else 0.dp),
-    ) {
-        CompositionLocalProvider(LocalScreenGutter provides 0.dp) {
-            ScrollbarBox(listState, Modifier.weight(1f).fillMaxHeight(), barPadding = contentPadding) {
-                LazyColumn(
-                    state = listState,
-                    contentPadding = screenPadding(contentPadding, 24.dp),
-                    verticalArrangement = Arrangement.spacedBy(JSpacing.l),
-                ) {
-                    item(key = "header") {
-                        Header(model.headerDate, flame)
-                    }
-                    val hasCourses = state.document.courses.isNotEmpty()
-                    item(key = "hero") {
-                        TodayWidgetCard(widget, state.document.courses, state.document.subjects, offline, refreshing,
-                            onScore, onReview, onShowCourses, onPrepare = { preparing = true },
-                            onShowProgramme = {
-                                programmeOpen = true
-                                scope.launch { listState.scrollToItem(if (twoColumns) 2 else 3) }
-                            })
-                    }
-                    // Aujourd’hui montre seulement la carte pour démarrer et enchaîner, puis l’emploi du temps de demain ;
-                    // le détail du programme est replié par défaut.
-                    if (!twoColumns) item(key = "tomorrow") { tomorrow() }
-                    item(key = "programme") {
-                        ProgrammeHeader(model, expanded = programmeOpen, onToggle = { programmeOpen = !programmeOpen })
-                    }
-                    if (programmeOpen) {
-                        if (model.allDoneBanner) item(key = "done") { AllDoneBanner() }
-                        if (hasCourses) item(key = "progress") { Progress(model) }
-                        item(key = "phases") { PhaseLegend() }
-                        if (model.overdueBanner != null) {
-                            item(key = "overdue") {
-                                Text(
-                                    model.overdueBanner,
-                                    color = JColors.Amber900,
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    modifier = Modifier.fillMaxWidth().clip(JShapes.inner).background(JColors.Amber50).padding(JSpacing.l),
-                                )
-                            }
-                        }
-                        if (model.emptyProgramme) {
-                            item(key = "empty") { EmptyProgramme(hasCourses) }
-                        } else {
-                            items(model.groups, key = { "group-" + it.subject.id }) { group -> SubjectGroup(group, onScore, onDetail) }
-                        }
-                    }
+    val gutter = LocalScreenGutter.current
+    CompositionLocalProvider(LocalScreenGutter provides 0.dp) {
+        ScrollbarBox(listState, Modifier.fillMaxSize().padding(horizontal = gutter), barPadding = contentPadding) {
+            LazyColumn(state = listState, contentPadding = screenPadding(contentPadding, 24.dp), verticalArrangement = Arrangement.spacedBy(JSpacing.l)) {
+                item(key = "header") { Header(model.headerDate, fr.jmethod.app.domain.TodayDashboard.usageCount(state.document.usageDays)) }
+                item(key = "hero") {
+                    TodayWidgetCard(widget, state.document.courses, state.document.subjects, offline, refreshing,
+                        onScore, onReview, onShowCourses, onPrepare = { preparing = true }, onShowProgramme = {
+                            programmeOpen = true
+                            scope.launch { listState.animateScrollToItem(3) }
+                        })
                 }
-            }
-        }
-        if (twoColumns) {
-            ScrollbarBox(timetableScroll, Modifier.weight(0.7f).widthIn(max = 620.dp).fillMaxHeight(), barPadding = contentPadding) {
-                Column(Modifier.fillMaxWidth().verticalScroll(timetableScroll)
-                    .padding(top = padding.calculateTopPadding(), end = JSpacing.l, bottom = padding.calculateBottomPadding())) {
-                    tomorrow()
+                item(key = "dashboard") { TodayDashboardCards(state.document, model.today) }
+                item(key = "programme") { ProgrammeHeader(model, expanded = programmeOpen, onToggle = { programmeOpen = !programmeOpen }) }
+                if (programmeOpen) {
+                    if (model.allDoneBanner) item(key = "done") { AllDoneBanner() }
+                    if (model.overdueBanner != null) item(key = "overdue") { Text(model.overdueBanner, color = JColors.Amber900) }
+                    if (model.emptyProgramme) item(key = "empty") { EmptyProgramme(state.document.courses.isNotEmpty()) }
+                    else items(model.groups, key = { "group-" + it.subject.id }) { SubjectGroup(it, onScore, onDetail) }
                 }
+                item(key = "tomorrow") { TomorrowClasses(model, onViewCourse) { id -> state.document.pronoteEvents.firstOrNull { it.id == id }?.let(onAddCourse) } }
             }
         }
     }
@@ -222,23 +177,13 @@ private fun AllDoneBanner() {
 }
 
 @Composable
-private fun Header(date: String, flame: RevisionStreak.Summary) {
-    BoxWithConstraints(Modifier.fillMaxWidth()) {
-        if (maxWidth >= 560.dp * LocalDensity.current.fontScale) {
-            Row(horizontalArrangement = Arrangement.spacedBy(JSpacing.l)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
-                    TodayDate(date)
-                    TodayIntro()
-                }
-                RevisionFlame(flame, Modifier.weight(1f))
-            }
-        } else {
-            Column(verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
-                TodayDate(date)
-                RevisionFlame(flame)
-                TodayIntro()
-            }
+private fun Header(date: String, usageDays: Int) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
+            TodayDate(date)
+            TodayIntro()
         }
+        UsageFlame(usageDays)
     }
 }
 
@@ -252,71 +197,17 @@ private fun TodayIntro() {
     Column {
         Text(
             buildAnnotatedString {
-                append("Un petit pas, ")
-                withStyle(SpanStyle(color = JColors.Violet700)) { append("chaque jour.") }
+                append("À ton rythme. ")
+                withStyle(SpanStyle(color = JColors.Violet700)) { append("Tu progresses.") }
             },
             style = MaterialTheme.typography.headlineMedium,
             fontWeight = FontWeight.ExtraBold,
             modifier = Modifier.semantics { heading() },
         )
-        Spacer(Modifier.height(8.dp))
-        Text("Ce soir, prépare tes révisions pour demain.", style = MaterialTheme.typography.bodyLarge, color = JColors.Slate600)
+
     }
 }
 
-
-@Composable
-private fun Progress(model: TodayModel) {
-    SurfaceCard {
-        Column(Modifier.padding(JSpacing.l)) {
-            Text("Tes petits progrès", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-            Spacer(Modifier.height(16.dp))
-            Row(
-                verticalAlignment = Alignment.Bottom,
-                modifier = Modifier.semantics(mergeDescendants = true) {},
-            ) {
-                Text("${model.completed.size}", style = MaterialTheme.typography.displaySmall.tabular(), fontWeight = FontWeight.ExtraBold)
-                Spacer(Modifier.width(8.dp))
-                Text(model.progressSuffix, style = MaterialTheme.typography.bodyLarge, color = JColors.Slate600, modifier = Modifier.padding(bottom = JSpacing.s))
-            }
-            Spacer(Modifier.height(16.dp))
-            LinearProgressIndicator(
-                progress = { model.progress / 100f },
-                color = JColors.Violet700,
-                trackColor = JColors.Violet100,
-                strokeCap = StrokeCap.Round,
-                gapSize = 0.dp,
-                drawStopIndicator = {},
-                modifier = Modifier.fillMaxWidth().height(12.dp).semantics {
-                    contentDescription = "Séances terminées aujourd’hui : ${model.progress} %"
-                },
-            )
-            Spacer(Modifier.height(16.dp))
-            Text(model.progressMessage, style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600)
-        }
-    }
-}
-
-@Composable
-private fun PhaseLegend() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.semantics { contentDescription = "Comment réviser" }) {
-        for (phase in Phase.entries) {
-            val info = PHASE_CONFIG.getValue(phase)
-            val (background, foreground) = phaseColors(phase)
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-                Box(
-                    Modifier.size(40.dp).clip(JShapes.control).background(background).clearAndSetSemantics {},
-                    contentAlignment = Alignment.Center,
-                ) { Text(info.symbol, color = foreground, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.labelLarge) }
-                Spacer(Modifier.width(12.dp))
-                Column {
-                    Text(info.label, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
-                    Text(info.hint, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
-                }
-            }
-        }
-    }
-}
 
 @Composable
 private fun ProgrammeHeader(model: TodayModel, expanded: Boolean, onToggle: () -> Unit) {

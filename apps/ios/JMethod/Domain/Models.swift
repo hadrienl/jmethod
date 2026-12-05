@@ -233,9 +233,11 @@ struct AppDocument: Codable, Equatable, Sendable {
     var streakState: StreakState? = nil
     var todayWidgetVisit: TodayWidgetVisit? = nil
     var agendaFollowUp: [String: AgendaFollowUp] = [:]
+    var usageDays: [String] = []
+    var schoolGrades: SchoolGrades? = nil
 
     private enum CodingKeys: String, CodingKey {
-        case settings, subjects, courses, revisions, pronoteEvents, initialized, notebookImports, programmes, schemaVersion, streakState, todayWidgetVisit, agendaFollowUp
+        case settings, subjects, courses, revisions, pronoteEvents, initialized, notebookImports, programmes, schemaVersion, streakState, todayWidgetVisit, agendaFollowUp, usageDays, schoolGrades
     }
 
     init(settings: AppSettings, subjects: [Subject], courses: [Course], revisions: [Revision], pronoteEvents: [PronoteEvent], initialized: Bool,
@@ -265,6 +267,8 @@ struct AppDocument: Codable, Equatable, Sendable {
         if let streakState, (try? RevisionStreak.validate(streakState)) == nil { self.streakState = nil }
         todayWidgetVisit = try? container.decodeIfPresent(TodayWidgetVisit.self, forKey: .todayWidgetVisit)
         agendaFollowUp = (try? container.decodeIfPresent([String: AgendaFollowUp].self, forKey: .agendaFollowUp)) ?? [:]
+        usageDays = (try? container.decodeIfPresent([String].self, forKey: .usageDays)) ?? []
+        schoolGrades = try? container.decodeIfPresent(SchoolGrades.self, forKey: .schoolGrades)
         schemaVersion = try container.decodeIfPresent(Int.self, forKey: .schemaVersion) ?? 1
         guard (1...3).contains(schemaVersion) else { throw DecodingError.dataCorruptedError(forKey: .schemaVersion, in: container, debugDescription: "Cette sauvegarde nécessite une version plus récente de J-Method.") }
     }
@@ -284,5 +288,7 @@ struct AppDocument: Codable, Equatable, Sendable {
         try container.encodeIfPresent(streakState, forKey: .streakState)
         try container.encodeIfPresent(todayWidgetVisit, forKey: .todayWidgetVisit)
         if !agendaFollowUp.isEmpty { try container.encode(agendaFollowUp, forKey: .agendaFollowUp) }
+        if !usageDays.isEmpty { try container.encode(usageDays, forKey: .usageDays) }
+        try container.encodeIfPresent(schoolGrades, forKey: .schoolGrades)
     }
 }

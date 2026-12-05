@@ -26,6 +26,7 @@ enum Backup {
         var schemaVersion = 1
         var streakState: StreakState? = nil
         var todayWidgetVisit: TodayWidgetVisit? = nil
+        var usageDays: [String]? = nil
 
         func apply(to document: AppDocument) -> AppDocument {
             var result = document
@@ -39,6 +40,8 @@ enum Backup {
             result.schemaVersion = schemaVersion
             result.streakState = streakState
             result.todayWidgetVisit = todayWidgetVisit
+            // Jours d’utilisation de la sauvegarde ajoutés à ceux de l’appareil : une restauration n’en retire aucun.
+            if let usageDays { result.usageDays = Array(Set(document.usageDays + usageDays.filter(SchoolDay.isValid))).sorted() }
             return RevisionProgrammes.migrate(NotebookCourses.migratingKeys(result))
         }
     }
@@ -155,7 +158,7 @@ enum Backup {
             .flatMap { try? JSONDecoder().decode(TodayWidgetVisit.self, from: $0) }
         return .accepted(Accepted(courses: courses, revisions: revisions, subjects: subjects, settings: settings,
                                   notebookImports: imports, programmes: programmes, schemaVersion: schema,
-                                  streakState: streak, todayWidgetVisit: visit))
+                                  streakState: streak, todayWidgetVisit: visit, usageDays: root["usageDays"] as? [String]))
     }
 
     // MARK: Export
@@ -171,6 +174,7 @@ enum Backup {
             object.removeValue(forKey: "initialized")
             object.removeValue(forKey: "dataVersion")
             object.removeValue(forKey: "agendaFollowUp")
+            object.removeValue(forKey: "schoolGrades")
             object["version"] = document.schemaVersion >= 3 ? "3.0" : "2.0"; object["exportDate"] = isoMillis(now)
             if object["programmes"] == nil { object["programmes"] = [] }
             let envelope: [String: Any] = ["version": document.schemaVersion >= 3 ? "3.0" : "2.0", "schemaVersion": document.schemaVersion, "exportDate": isoMillis(now), "data": object]

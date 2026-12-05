@@ -126,6 +126,8 @@ object ImportExport {
             val schemaVersion: Int = 1,
             val streakState: fr.jmethod.app.model.StreakState? = null,
             val todayWidgetVisit: TodayWidgetVisit? = null,
+            /** Jours d’utilisation de la sauvegarde, ajoutés à ceux de l’appareil (jamais retirés). */
+            val usageDays: List<String> = emptyList(),
         ) : Result {
             /** État après import : les créneaux Pronote de l’appareil sont conservés. */
             fun applyTo(document: AppDocument): AppDocument = document.copy(
@@ -133,6 +135,7 @@ object ImportExport {
                 revisions = revisions,
                 programmes = programmes, schemaVersion = schemaVersion, streakState = streakState,
                 todayWidgetVisit = todayWidgetVisit,
+                usageDays = (document.usageDays + usageDays).distinct().sorted(),
                 subjects = subjects ?: document.subjects,
                 settings = settings ?: document.settings,
                 notebookImports = notebookImports ?: document.notebookImports,
@@ -224,6 +227,10 @@ object ImportExport {
         val visit = root["todayWidgetVisit"]?.let { raw ->
             runCatching { json.decodeFromJsonElement(TodayWidgetVisit.serializer(), raw) }.getOrNull()
         }
-        return Result.Accepted(courses, revisions, subjects, settings, imports, programmes, schema, streak, visit)
+        val usageDays = (root["usageDays"] as? kotlinx.serialization.json.JsonArray).orEmpty().mapNotNull { value ->
+            (value as? JsonPrimitive)?.takeIf { it.isString }?.content
+                ?.takeIf { it.length == 10 && runCatching { java.time.LocalDate.parse(it) }.isSuccess }
+        }
+        return Result.Accepted(courses, revisions, subjects, settings, imports, programmes, schema, streak, visit, usageDays)
     }
 }
