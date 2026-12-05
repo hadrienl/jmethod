@@ -292,14 +292,21 @@ class EntLoginHelper(
                         java.nio.file.StandardCopyOption.REPLACE_EXISTING, java.nio.file.StandardCopyOption.ATOMIC_MOVE,
                     )
                 } finally {
-                    temporary.delete()
+                    if (temporary.exists() && !temporary.delete()) temporary.deleteOnExit()
                 }
             }
-            target.setReadable(false, false); target.setReadable(true, true)
-            target.setWritable(false, false); target.setWritable(true, true)
-            target.setExecutable(false, false); target.setExecutable(true, true)
-            target.takeIf { it.canExecute() }
+            target.takeIf { ownerOnlyExecutable(it) && it.canExecute() }
         }.getOrNull()
+
+        /** Droits `rwx------` sur [file] (POSIX) ; ailleurs, au moins exécutable par son propriétaire. */
+        private fun ownerOnlyExecutable(file: File): Boolean {
+            val path = file.toPath()
+            if ("posix" !in path.fileSystem.supportedFileAttributeViews()) return file.setExecutable(true, true)
+            java.nio.file.Files.setPosixFilePermissions(
+                path, java.nio.file.attribute.PosixFilePermissions.fromString("rwx------"),
+            )
+            return true
+        }
     }
 }
 
