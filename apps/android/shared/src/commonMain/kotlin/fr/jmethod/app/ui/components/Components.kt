@@ -268,7 +268,7 @@ internal fun EmptyState(
     }
 }
 
-/** Marque J-Method : le monogramme de l’icône d’application sur son carré violet. */
+/** Marque Méthodolo J : le monogramme de l’icône d’application sur son carré violet. */
 @Composable
 internal fun BrandMark(size: Dp, modifier: Modifier = Modifier) {
     Box(

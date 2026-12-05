@@ -431,7 +431,7 @@ private fun SubjectColorPickerHost(viewModel: SettingsViewModel, subjects: List<
 private fun Backup(ui: SettingsUiState, onExport: () -> Unit, onImport: () -> Unit) {
     Section(
         "Sauvegarde et export",
-        "Tes données sont enregistrées uniquement sur ${LocalPlatform.current.device}. Exporte une copie pour les garder ou les ouvrir dans J-Method sur le web.",
+        "Tes données sont enregistrées uniquement sur ${LocalPlatform.current.device}. Exporte une copie pour les garder ou les ouvrir dans Méthodolo J sur le web.",
     ) {
         Text("${ui.courseCount} cours et ${ui.revisionCount} séances enregistrés.", style = MaterialTheme.typography.bodyMedium, color = JColors.Slate700)
         Button(onClick = onExport, shape = JShapes.control, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
@@ -456,16 +456,16 @@ private fun About() {
             BrandMark(48.dp)
             Spacer(Modifier.width(JSpacing.m))
             Column {
-                Text("J-Method", style = MaterialTheme.typography.titleMedium)
+                Text("Méthodolo J", style = MaterialTheme.typography.titleMedium)
                 Text("Version $version", style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
             }
         }
         Text(
-            "J-Method lit Pronote en lecture seule : emploi du temps et cahier de textes. Rien n’est jamais modifié ni envoyé dans Pronote.",
+            "Méthodolo J lit Pronote en lecture seule : emploi du temps et cahier de textes. Rien n’est jamais modifié ni envoyé dans Pronote.",
             style = MaterialTheme.typography.bodyMedium, color = JColors.Slate700,
         )
         Text(
-            "Tes cours, tes séances et tes réglages restent sur ${platform.device}, sans compte ni serveur J-Method." +
+            "Tes cours, tes séances et tes réglages restent sur ${platform.device}, sans compte ni serveur Méthodolo J." +
                 platform.backupNote.let { if (it.isEmpty()) "" else " $it" },
             style = MaterialTheme.typography.bodyMedium, color = JColors.Slate700,
         )
@@ -492,7 +492,7 @@ private fun SuccessSoundSettings(enabled: Boolean, onChange: (Boolean) -> Unit) 
 private fun NotebookSection(autoCreate: Boolean, onChange: (Boolean) -> Unit) {
     Section(
         "Cahier de textes",
-        "Une séance publiée dans Pronote peut devenir un cours J-Method, avec ses documents. Rien n’est modifié dans Pronote.",
+        "Une séance publiée dans Pronote peut devenir un cours Méthodolo J, avec ses documents. Rien n’est modifié dans Pronote.",
     ) {
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp)
