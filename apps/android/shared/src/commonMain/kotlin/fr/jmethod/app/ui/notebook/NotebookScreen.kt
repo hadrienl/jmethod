@@ -183,7 +183,7 @@ LazyColumn(
                         Icon(Icons.Filled.Lock, contentDescription = null, tint = JColors.Slate500, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(JSpacing.s))
                         Text(
-                            if (ui.autoCreate) "Lecture seule : rien n’est modifié dans Pronote. Les séances deviennent des cours automatiquement (Réglages)." else "Lecture seule : rien n’est modifié dans Pronote. « Créer un cours » transforme une séance en cours J-Method.",
+                            if (ui.autoCreate) "Lecture seule : rien n’est modifié dans Pronote. Les séances deviennent des cours automatiquement (Réglages)." else "Lecture seule : rien n’est modifié dans Pronote. « Créer un cours » transforme une séance en cours Méthodolo J.",
                             style = MaterialTheme.typography.bodySmall, color = JColors.Slate600,
                         )
                     }

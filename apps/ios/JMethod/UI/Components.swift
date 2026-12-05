@@ -118,7 +118,7 @@ struct FlowRow: Layout {
     }
 }
 
-/// Logo J-Method (même image que l'écran de lancement) et nom.
+/// Logo Méthodolo J (même image que l'écran de lancement) et nom.
 struct BrandMark: View {
     var size: CGFloat = 48
     var showsName = true
@@ -131,10 +131,10 @@ struct BrandMark: View {
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
             if showsName {
-                Text("J-Method").font(.title2.weight(.bold)).foregroundStyle(Theme.text)
+                Text("Méthodolo J").font(.title2.weight(.bold)).foregroundStyle(Theme.text)
             }
         }
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("J-Method")
+        .accessibilityLabel("Méthodolo J")
     }
 }

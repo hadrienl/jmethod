@@ -17,7 +17,7 @@ object JIcons {
         .addPath(addPathNodes(path), fill = SolidColor(Color.Black)).build()
 
     /**
-     * Monogramme J-Method (calque avant de l’icône d’application, 108 × 108) : un « J » blanc au trait
+     * Monogramme Méthodolo J (calque avant de l’icône d’application, 108 × 108) : un « J » blanc au trait
      * arrondi et un point citron. Même tracé que `ic_launcher_foreground.xml`.
      */
     val Monogram: ImageVector = ImageVector.Builder("Monogram", 108.dp, 108.dp, 108f, 108f)

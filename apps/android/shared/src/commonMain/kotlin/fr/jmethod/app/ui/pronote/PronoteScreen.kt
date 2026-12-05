@@ -268,7 +268,7 @@ fun PronoteAccountSection(viewModel: PronoteViewModel, state: PronoteUiState, sy
         }
 
         Text(
-            "J-Method lit ton emploi du temps et ton cahier de textes sans rien modifier dans Pronote. " + if (state.hasStoredPassword) {
+            "Méthodolo J lit ton emploi du temps et ton cahier de textes sans rien modifier dans Pronote. " + if (state.hasStoredPassword) {
                 "Ton identifiant et ton mot de passe sont enregistrés de façon chiffrée, uniquement sur ${platform.device}."
             } else if (platform.isDesktop) {
                 "Ton mot de passe n’est pas enregistré : il te sera demandé au prochain lancement de l’app."

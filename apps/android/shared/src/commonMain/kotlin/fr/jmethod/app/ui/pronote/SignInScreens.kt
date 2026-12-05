@@ -286,7 +286,7 @@ private fun CityRow(city: City, enabled: Boolean, onClick: () -> Unit) {
 @Composable
 private fun SchoolRow(school: School, enabled: Boolean, onClick: () -> Unit) {
     val supported = school.supported
-    val description = if (supported) "${school.name}, ${school.detail}" else "${school.name}, ${school.detail}, non pris en charge par J-Method"
+    val description = if (supported) "${school.name}, ${school.detail}" else "${school.name}, ${school.detail}, non pris en charge par Méthodolo J"
     Column(
         Modifier.fillMaxWidth().heightIn(min = 56.dp)
             .background(if (supported) Color.White else JColors.Slate100, JShapes.control)
@@ -301,7 +301,7 @@ private fun SchoolRow(school: School, enabled: Boolean, onClick: () -> Unit) {
     ) {
         Text(school.name, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = if (supported) JColors.Slate900 else JColors.Slate500)
         Text(school.detail, style = MaterialTheme.typography.bodyMedium, color = if (supported) JColors.Slate600 else JColors.Slate500)
-        if (!supported) Text("Non pris en charge par J-Method", style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+        if (!supported) Text("Non pris en charge par Méthodolo J", style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
     }
 }
 

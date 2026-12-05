@@ -265,7 +265,7 @@ private struct SchoolRow: View {
                         .multilineTextAlignment(.leading)
                     Text(listing.detail).font(.footnote).foregroundStyle(Theme.textSecondary)
                     if !listing.supported {
-                        Text("Non pris en charge par J-Method").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                        Text("Non pris en charge par Méthodolo J").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
                     }
                 }
                 Spacer(minLength: Spacing.xs)
@@ -282,7 +282,7 @@ private struct SchoolRow: View {
         .buttonStyle(.plain)
         .disabled(!listing.supported)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(([listing.name, listing.detail] + (listing.supported ? [] : ["Non pris en charge par J-Method"])).joined(separator: ", "))
+        .accessibilityLabel(([listing.name, listing.detail] + (listing.supported ? [] : ["Non pris en charge par Méthodolo J"])).joined(separator: ", "))
     }
 }
 

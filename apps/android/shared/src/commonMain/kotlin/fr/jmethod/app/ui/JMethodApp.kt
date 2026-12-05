@@ -328,7 +328,7 @@ private fun AppNavigationSidebar(current: Tab, badge: Int, agendaBadge: Int, onS
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     BrandMark(36.dp)
-                    Text("J-Method", style = MaterialTheme.typography.titleMedium)
+                    Text("Méthodolo J", style = MaterialTheme.typography.titleMedium)
                 }
                 Destinations.forEach { destination ->
                     val selected = current == destination.tab

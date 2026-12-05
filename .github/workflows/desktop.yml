@@ -67,7 +67,7 @@ jobs:
           ctest --test-dir build -C Release --output-on-failure
           cp build/Release/jmethod-ent-login.exe ../../android/desktopApp/resources/windows/
       - run: ./gradlew --console=plain :desktopApp:packageMsi :desktopApp:createDistributable -Pjmethod.desktopVersion="$DESKTOP_VERSION"
-      - run: test -f desktopApp/build/compose/binaries/main/app/J-Method/app/resources/jmethod-ent-login.exe
+      - run: test -f "desktopApp/build/compose/binaries/main/app/Methodolo J/app/resources/jmethod-ent-login.exe"
       - uses: actions/upload-artifact@v4
         with:
           name: J-Method-msi
@@ -84,7 +84,7 @@ jobs:
           MSIX_PUBLISHER_DISPLAY_NAME: ${{ vars.MSIX_PUBLISHER_DISPLAY_NAME }}
         run: >-
           ./desktopApp/msix/pack.ps1
-          -AppDir desktopApp/build/compose/binaries/main/app/J-Method
+          -AppDir "desktopApp/build/compose/binaries/main/app/Methodolo J"
           -Version $env:DESKTOP_VERSION
           -Out "desktopApp/build/msix/J-Method-$env:DESKTOP_VERSION.msix"
           -IdentityName "$env:MSIX_IDENTITY_NAME"

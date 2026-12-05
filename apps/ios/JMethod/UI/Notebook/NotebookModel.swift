@@ -32,7 +32,7 @@ final class NotebookModel {
     var agendaScope: String? { pronote.agendaScope }
     private(set) var error: String?
     var tab: Tab = .homework
-    /// Matière J-Method choisie depuis la fiche d'un cours : seuls ses contenus sont affichés.
+    /// Matière Méthodolo J choisie depuis la fiche d'un cours : seuls ses contenus sont affichés.
     var subjectId: String?
     private(set) var downloadingId: String?
     /// Fichier téléchargé à présenter (QuickLook).
@@ -242,7 +242,7 @@ final class NotebookModel {
         return fallback
     }
 
-    /// La matière Pronote d'une séance correspond-elle à la matière J-Method ?
+    /// La matière Pronote d'une séance correspond-elle à la matière Méthodolo J ?
     static func matches(_ label: String, subjectId: String, subjects: [Subject]) -> Bool {
         SubjectMatcher.match(label, subjects: subjects)?.id == subjectId
     }

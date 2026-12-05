@@ -29,7 +29,7 @@ targets:
     info:
       path: JMethod/Info.plist
       properties:
-        CFBundleDisplayName: J-Method
+        CFBundleDisplayName: Méthodolo J
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: fr
