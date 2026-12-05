@@ -1,129 +1,56 @@
 import SwiftUI
 
-/// Écran de connexion plein écran, affiché tant qu'aucune connexion Pronote n'est active.
+/// Écran de connexion plein écran, affiché tant qu'aucune connexion Pronote n'est active : recherche de l'établissement
+/// (ville, « Autour de moi » ou code), puis écran de l'établissement (ENT ou identifiant Pronote).
+/// Textes de référence : `native/shared/sign-in-help.md`.
 struct SignInView: View {
     let pronote: PronoteSession
-    @State private var schoolInput = ""
+    @State private var search: SchoolSearchModel
+    @State private var stage: Stage = .search
     @State private var accountType: PronoteAccountType = .student
-    @State private var username = ""
-    @State private var password = PasswordFieldState()
     @State private var remember = true
-    @State private var showPassword = false
     @State private var showHelp = false
-    @FocusState private var focus: Field?
+    @State private var prefilled = false
 
-    private enum Field { case school, username, password }
+    enum Stage: Equatable {
+        case search
+        /// « Je connais le code de l'établissement » : champ actuel, puis même parcours.
+        case manual
+        case school(ChosenSchool)
+    }
 
-    private var canSubmit: Bool {
-        !pronote.isWorking && !schoolInput.trimmingCharacters(in: .whitespaces).isEmpty
-            && !username.trimmingCharacters(in: .whitespaces).isEmpty && !password.isEmpty
+    init(pronote: PronoteSession) {
+        self.pronote = pronote
+        _search = State(initialValue: SchoolSearchModel(directory: pronote.directory))
     }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.l) {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    BrandMark(size: 56)
-                        .padding(.bottom, Spacing.xs)
-                    Text("Connexion").font(.largeTitle.weight(.bold)).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
-                    Text("Utilise ton identifiant et ton mot de passe Pronote, pas ceux d’ÉduConnect.").foregroundStyle(Theme.textSecondary)
-                    Button("En savoir plus") { showHelp = true }
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Theme.violet)
-                        .frame(minHeight: 44)
-                        .accessibilityHint("Où trouver le code de l’établissement et quels identifiants utiliser")
+                switch stage {
+                case .search:
+                    SchoolSearchSection(search: search, showHelp: $showHelp, choose: choose, enterCode: { stage = .manual })
+                case .manual:
+                    ManualSchoolSection(showHelp: $showHelp, accountType: accountType, back: { stage = .search }) { chosen in
+                        if let account = chosen.account { accountType = account }
+                        stage = .school(chosen)
+                    }
+                case .school(let chosen):
+                    SchoolSignInSection(pronote: pronote, school: chosen, accountType: $accountType, remember: $remember,
+                                        showHelp: $showHelp, changeSchool: { stage = .search })
+                        .id(chosen.id)
                 }
 
-                VStack(alignment: .leading, spacing: Spacing.m) {
-                    LabeledField(title: "Code ou adresse de l’établissement") {
-                        TextField("Exemple : abcd1234", text: $schoolInput)
-                            .accessibilityLabel("Code ou adresse de l’établissement")
-                            .keyboardType(.URL)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($focus, equals: .school)
-                            .submitLabel(.next)
-                            .onSubmit { focus = .username }
-                    }
+                Button("Continuer sans Pronote") { pronote.useLocally() }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .disabled(pronote.isWorking)
 
-                    Picker("Type de compte", selection: $accountType) {
-                        ForEach(PronoteAccountType.allCases, id: \.self) { Text($0.label).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .frame(minHeight: 44)
-
-                    LabeledField(title: "Identifiant") {
-                        TextField("Identifiant", text: $username)
-                            .accessibilityLabel("Identifiant")
-                            .textContentType(.username)
-                            .textInputAutocapitalization(.never)
-                            .autocorrectionDisabled()
-                            .focused($focus, equals: .username)
-                            .submitLabel(.next)
-                            .onSubmit { focus = .password }
-                    }
-
-                    LabeledField(title: "Mot de passe") {
-                        HStack(spacing: 8) {
-                            Group {
-                                // Un mot de passe enregistré n'est jamais affiché en clair.
-                                if showPassword && password.canReveal {
-                                    TextField("Mot de passe", text: passwordBinding)
-                                        .textInputAutocapitalization(.never)
-                                        .autocorrectionDisabled()
-                                } else {
-                                    SecureField("Mot de passe", text: passwordBinding)
-                                }
-                            }
-                            .textContentType(.password)
-                            .focused($focus, equals: .password)
-                            .submitLabel(.go)
-                            .onSubmit(submit)
-                            .accessibilityLabel("Mot de passe")
-                            if password.canReveal {
-                                Button { showPassword.toggle() } label: {
-                                    Image(systemName: showPassword ? "eye.slash" : "eye")
-                                        .foregroundStyle(Theme.textSecondary)
-                                        .frame(width: 44, height: 44)
-                                        .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel(showPassword ? "Masquer le mot de passe" : "Afficher le mot de passe")
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: Spacing.xxs) {
-                        Toggle("Rester connecté", isOn: $remember)
-                            .font(.body.weight(.semibold))
-                            .tint(Theme.violet)
-                            .frame(minHeight: 44)
-                        Text(remember
-                             ? "Ton identifiant et ton mot de passe sont enregistrés de façon chiffrée, uniquement sur cet iPhone, pour te reconnecter automatiquement."
-                             : "Ton mot de passe ne sera pas enregistré, et celui déjà enregistré sera effacé : il faudra le saisir de nouveau si Pronote te déconnecte.")
-                            .font(.footnote)
-                            .foregroundStyle(Theme.textSecondary)
-                    }
-
-                    Button(action: submit) {
-                        HStack(spacing: Spacing.s) {
-                            if pronote.isWorking { ProgressView().tint(.white) }
-                            Text(pronote.isWorking ? pronote.phase.progressLabel : "Se connecter")
-                        }
-                    }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(!canSubmit)
-
-                    Button("Continuer sans Pronote") { pronote.useLocally() }
-                        .buttonStyle(SecondaryButtonStyle()).disabled(pronote.isWorking)
-
-                    if let message = pronote.errorMessage, !pronote.isWorking {
-                        Label(message, systemImage: "exclamationmark.circle")
-                            .font(.subheadline)
-                            .foregroundStyle(Theme.danger)
-                            .panel(fill: Theme.dangerSoft)
-                            .accessibilityLabel("Erreur : \(message)")
-                    }
+                if let message = pronote.errorMessage, !pronote.isWorking {
+                    Label(message, systemImage: "exclamationmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.danger)
+                        .panel(fill: Theme.dangerSoft)
+                        .accessibilityLabel("Erreur : \(message)")
                 }
             }
             .padding(.horizontal, Spacing.l)
@@ -135,38 +62,285 @@ struct SignInView: View {
         .background(Theme.background)
         .sheet(isPresented: $showHelp) { SignInHelpSheet() }
         .onAppear(perform: prefill)
-        .onChange(of: pronote.savedLogin) { _, _ in prefill() }
+        .onDisappear { search.cancel() }
         .onChange(of: pronote.errorMessage) { _, message in
             if let message { AccessibilityNotification.Announcement(message).post() }
         }
     }
 
-    private var passwordBinding: Binding<String> {
-        Binding(get: { password.text }, set: { password.edit($0) })
+    /// Établissement mémorisé : l'écran s'ouvre directement dessus (« Se reconnecter avec l'ENT » pour un compte ENT).
+    private func prefill() {
+        guard !prefilled else { return }
+        prefilled = true
+        guard let school = pronote.school else { return }
+        accountType = school.account
+        if school.method == .ent, let keep = school.keepSession { remember = keep }
+        stage = .school(.remembered(school))
     }
 
-    private func prefill() {
-        if schoolInput.isEmpty, let school = pronote.school {
-            schoolInput = school.input
-            accountType = school.account
+    private func choose(_ listing: SchoolListing) {
+        guard let chosen = ChosenSchool.listing(listing) else { return }
+        pronote.dismissError()
+        stage = .school(chosen)
+    }
+}
+
+/// En-tête commun : marque, titre et sous-titre.
+private struct SignInHeader: View {
+    let title: String
+    let subtitle: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            BrandMark(size: 56)
+                .padding(.bottom, Spacing.xs)
+            Text(title)
+                .font(.largeTitle.weight(.bold))
+                .foregroundStyle(Theme.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityAddTraits(.isHeader)
+            if let subtitle {
+                Text(subtitle).foregroundStyle(Theme.textSecondary).fixedSize(horizontal: false, vertical: true)
+            }
         }
-        if username.isEmpty, let login = pronote.savedLogin {
-            username = login.username
-            if password.isEmpty, let saved = login.password {
-                password.prefill(stored: saved)
-                showPassword = false
+    }
+}
+
+/// Lien textuel violet, cible tactile de 44 points.
+struct SignInLink: View {
+    let title: String
+    var hint: String = ""
+    let action: () -> Void
+
+    var body: some View {
+        Button(title, action: action)
+            .font(.body.weight(.semibold))
+            .foregroundStyle(Theme.violet)
+            .frame(minHeight: 44)
+            .multilineTextAlignment(.leading)
+            .accessibilityHint(hint)
+    }
+}
+
+// MARK: - Ton établissement
+
+private struct SchoolSearchSection: View {
+    @Bindable var search: SchoolSearchModel
+    @Binding var showHelp: Bool
+    let choose: (SchoolListing) -> Void
+    let enterCode: () -> Void
+    @State private var cityText = ""
+    @FocusState private var focus: Field?
+
+    private enum Field { case city, filter }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.l) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                SignInHeader(title: "Connexion", subtitle: "Cherche ta ville pour trouver ton collège ou ton lycée.")
+                SignInLink(title: "En savoir plus", hint: "Trouver ton établissement, et quels identifiants utiliser") { showHelp = true }
+            }
+
+            VStack(alignment: .leading, spacing: Spacing.s) {
+                LabeledField(title: "Ville ou code postal") {
+                    HStack(spacing: Spacing.xs) {
+                        TextField("Exemple : Rennes", text: $cityText)
+                            .accessibilityLabel("Ville ou code postal")
+                            .accessibilityIdentifier("school-city")
+                            .textContentType(.addressCity)
+                            .autocorrectionDisabled()
+                            .focused($focus, equals: .city)
+                            .submitLabel(.search)
+                        if search.searchingCities {
+                            ProgressView().accessibilityLabel("Recherche en cours")
+                        }
+                    }
+                }
+                .onChange(of: cityText) { _, text in search.cityTextChanged(text) }
+
+                Button(action: search.locate) {
+                    HStack(spacing: Spacing.xs) {
+                        if search.locating { ProgressView() } else { Image(systemName: "location").accessibilityHidden(true) }
+                        Text("Autour de moi")
+                    }
+                }
+                .buttonStyle(TintedButtonStyle())
+                .disabled(search.locating)
+                .accessibilityHint("Cherche les établissements proches de ta position approximative")
+
+                if let message = search.locationMessage {
+                    Text(message).font(.footnote).foregroundStyle(Theme.textSecondary)
+                }
+
+                if !search.cities.isEmpty {
+                    VStack(spacing: 0) {
+                        ForEach(search.cities) { city in
+                            Button {
+                                focus = nil
+                                cityText = search.choose(city)
+                            } label: {
+                                HStack {
+                                    Text(city.label).foregroundStyle(Theme.text).multilineTextAlignment(.leading)
+                                    Spacer(minLength: Spacing.xs)
+                                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.textMuted).accessibilityHidden(true)
+                                }
+                                .padding(.horizontal, Spacing.s)
+                                .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            if city.id != search.cities.last?.id { Divider() }
+                        }
+                    }
+                    .background(Theme.surface, in: RoundedRectangle(cornerRadius: Radius.control))
+                    .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Theme.border))
+                }
+            }
+
+            if let error = search.errorMessage {
+                VStack(alignment: .leading, spacing: Spacing.xs) {
+                    Label(error, systemImage: "wifi.exclamationmark")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.danger)
+                    if search.area != nil {
+                        SignInLink(title: "Réessayer", action: search.retry)
+                    }
+                }
+                .panel(fill: Theme.dangerSoft)
+            }
+
+            if let area = search.area {
+                schoolList(area)
+            }
+
+            SignInLink(title: "Je connais le code de l’établissement", hint: "Saisir le code ou l’adresse de l’établissement", action: enterCode)
+        }
+    }
+
+    @ViewBuilder private func schoolList(_ area: SchoolSearchModel.Area) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s) {
+            Text(area.title)
+                .font(.sectionTitle)
+                .foregroundStyle(Theme.text)
+                .accessibilityAddTraits(.isHeader)
+            if search.loadingSchools {
+                ProgressView()
+                    .frame(maxWidth: .infinity, minHeight: 44)
+                    .accessibilityLabel("Recherche des établissements")
+            } else if search.isEmpty {
+                Text("Aucun établissement trouvé autour de cette ville.").foregroundStyle(Theme.textSecondary)
+            } else if !search.schools.isEmpty {
+                LabeledField(title: "Filtrer par nom") {
+                    TextField("Filtrer par nom", text: $search.filter)
+                        .accessibilityLabel("Filtrer par nom")
+                        .accessibilityIdentifier("school-filter")
+                        .autocorrectionDisabled()
+                        .focused($focus, equals: .filter)
+                        .submitLabel(.done)
+                }
+                LazyVStack(spacing: Spacing.xs) {
+                    ForEach(search.filteredSchools) { listing in
+                        SchoolRow(listing: listing) {
+                            focus = nil
+                            choose(listing)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+private struct SchoolRow: View {
+    let listing: SchoolListing
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Spacing.s) {
+                VStack(alignment: .leading, spacing: Spacing.xxs) {
+                    Text(listing.name)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(listing.supported ? Theme.text : Theme.textMuted)
+                        .multilineTextAlignment(.leading)
+                    Text(listing.detail).font(.footnote).foregroundStyle(Theme.textSecondary)
+                    if !listing.supported {
+                        Text("Non pris en charge par J-Method").font(.footnote.weight(.semibold)).foregroundStyle(Theme.textSecondary)
+                    }
+                }
+                Spacer(minLength: Spacing.xs)
+                if listing.supported {
+                    Image(systemName: "chevron.right").font(.footnote).foregroundStyle(Theme.textMuted).accessibilityHidden(true)
+                }
+            }
+            .padding(Spacing.s)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(listing.supported ? Theme.surface : Theme.background, in: RoundedRectangle(cornerRadius: Radius.control))
+            .overlay(RoundedRectangle(cornerRadius: Radius.control).strokeBorder(Theme.border))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(!listing.supported)
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(([listing.name, listing.detail] + (listing.supported ? [] : ["Non pris en charge par J-Method"])).joined(separator: ", "))
+    }
+}
+
+// MARK: - Code de l'établissement
+
+private struct ManualSchoolSection: View {
+    @Binding var showHelp: Bool
+    let accountType: PronoteAccountType
+    let back: () -> Void
+    let proceed: (ChosenSchool) -> Void
+    @State private var input = ""
+    @State private var error: String?
+    @FocusState private var focused: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.l) {
+            VStack(alignment: .leading, spacing: Spacing.xs) {
+                SignInHeader(title: "Connexion", subtitle: nil)
+                SignInLink(title: "Changer d’établissement", hint: "Revenir à la recherche par ville", action: back)
+                SignInLink(title: "En savoir plus", hint: "Où trouver le code de l’établissement") { showHelp = true }
+            }
+            VStack(alignment: .leading, spacing: Spacing.m) {
+                LabeledField(title: "Code ou adresse de l’établissement") {
+                    TextField("Exemple : abcd1234", text: $input)
+                        .accessibilityLabel("Code ou adresse de l’établissement")
+                        .accessibilityIdentifier("school-code")
+                        .keyboardType(.URL)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        .focused($focused)
+                        .submitLabel(.next)
+                        .onSubmit(submit)
+                }
+                if let error {
+                    Label(error, systemImage: "exclamationmark.circle")
+                        .font(.subheadline)
+                        .foregroundStyle(Theme.danger)
+                        .panel(fill: Theme.dangerSoft)
+                        .accessibilityLabel("Erreur : \(error)")
+                }
+                Button("Continuer", action: submit)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(input.trimmingCharacters(in: .whitespaces).isEmpty)
             }
         }
     }
 
     private func submit() {
-        guard canSubmit else { return }
-        focus = nil
-        // Une adresse complète impose son espace : le choix Élève/Parent est mis à jour.
-        accountType = PronoteURL.resolve(schoolInput, account: accountType).account
-        pronote.signIn(school: schoolInput, account: accountType, username: username, password: password.text, remember: remember)
-        password.clear()
-        showPassword = false
+        do {
+            let chosen = try ChosenSchool.manual(input, account: accountType)
+            error = nil
+            focused = false
+            proceed(chosen)
+        } catch {
+            let message = (error as? PronoteFailure)?.message ?? "Indique le code ou l’adresse de ton établissement."
+            self.error = message
+            AccessibilityNotification.Announcement(message).post()
+        }
     }
 }
 

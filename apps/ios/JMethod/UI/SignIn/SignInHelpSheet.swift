@@ -8,8 +8,17 @@ struct SignInHelpSheet: View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.l) {
+                    section("Trouver ton établissement") {
+                        paragraph("Tape le nom de ta ville ou son code postal, puis choisis ton collège ou ton lycée dans la liste. Il est classé du plus proche au plus éloigné.")
+                    }
+
+                    section("ENT, ÉduConnect ou identifiant Pronote ?") {
+                        paragraph("Si tu ouvres d’habitude Pronote depuis l’ENT ou avec ÉduConnect, choisis « Se connecter avec l’ENT ou ÉduConnect » et utilise les mêmes identifiants : la page de connexion de ton ENT s’affiche dans l’app. L’app ne voit pas ce que tu y tapes.")
+                        paragraph("Si ton établissement t’a donné un identifiant et un mot de passe Pronote, choisis « J’ai un identifiant Pronote ».")
+                    }
+
                     section("Le code de l’établissement") {
-                        paragraph("Si tu passes d’habitude par l’ENT pour ouvrir Pronote, voici comment trouver le code :")
+                        paragraph("Si ton établissement n’apparaît pas dans la liste, tu peux saisir son code. Si tu passes d’habitude par l’ENT pour ouvrir Pronote, voici comment le trouver :")
                         step(1, "Connecte-toi à l’ENT comme d’habitude, depuis un navigateur.")
                         step(2, "Ouvre Pronote depuis l’ENT.")
                         step(3, "Regarde l’adresse de la page Pronote. Sur téléphone, touche la barre d’adresse pour l’afficher en entier. Elle ressemble à :")
@@ -21,12 +30,6 @@ struct SignInHelpSheet: View {
                             .padding(Spacing.s)
                             .background(Theme.background, in: RoundedRectangle(cornerRadius: Radius.control))
                         step(4, "Le code est la partie avant « .index-education.net », ici abcd1234. Tu peux aussi coller l’adresse entière.")
-                    }
-
-                    section("Quel identifiant et quel mot de passe ?") {
-                        paragraph("Il faut l’identifiant et le mot de passe Pronote, pas ceux d’ÉduConnect ni de l’ENT. L’app se connecte directement à Pronote, sans passer par l’ENT.")
-                        paragraph("L’établissement les donne en général à la rentrée. Si tu ne les as pas ou plus, demande-les à la vie scolaire.")
-                        paragraph("Pour les essayer dans un navigateur, ouvre l’adresse de Pronote en remplaçant la fin par « eleve.html?login=true » (ou « parent.html?login=true ») : la page de connexion de Pronote s’affiche sans passer par l’ENT.")
                     }
 
                     section("Élève ou Parent") {

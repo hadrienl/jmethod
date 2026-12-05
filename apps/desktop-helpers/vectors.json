@@ -1,0 +1,1420 @@
+{
+ "comment": "Vecteurs communs aux auxiliaires macOS (swift test) et Windows (ctest). expect null = message rejeté en silence ; sinon ligne écrite sur stdout. pageURL : URL courante de la vue ; frameURL : document qui a envoyé le message (macOS : son origine ; Windows : args->get_Source()). modes : ligne complète de stdin ; expect = clear (effacement de la session conservée), attempt (tentative) ou bad (BAD_CONFIG).",
+ "context": {
+  "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+  "allowedOrigin": "https://demo.index-education.net",
+  "pageURL": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+  "frameURL": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+  "mainFrame": true
+ },
+ "messages": [
+  {
+   "name": "hooked",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": {
+    "type": "progress",
+    "stage": "hooked"
+   }
+  },
+  {
+   "name": "token",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "jean.dupont",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": {
+    "type": "token",
+    "login": "jean.dupont",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   }
+  },
+  {
+   "name": "token, login accentué",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "élève.dupont",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": {
+    "type": "token",
+    "login": "élève.dupont",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   }
+  },
+  {
+   "name": "token, login de 256 caractères",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": {
+    "type": "token",
+    "login": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   }
+  },
+  {
+   "name": "token de 16 caractères",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "x",
+    "token": "tttttttttttttttt"
+   },
+   "expect": {
+    "type": "token",
+    "login": "x",
+    "token": "tttttttttttttttt"
+   }
+  },
+  {
+   "name": "token de 512 caractères",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "x",
+    "token": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+   },
+   "expect": {
+    "type": "token",
+    "login": "x",
+    "token": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+   }
+  },
+  {
+   "name": "refus ENT",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "error",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "code": "ENT_LOGIN_FAILED"
+   },
+   "expect": {
+    "type": "error",
+    "code": "ENT_LOGIN_FAILED"
+   }
+  },
+  {
+   "name": "compte introuvable dans l’espace",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "error",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "code": "ACCOUNT_NOT_FOUND"
+   },
+   "expect": {
+    "type": "error",
+    "code": "ACCOUNT_NOT_FOUND"
+   }
+  },
+  {
+   "name": "délai du script",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "error",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "code": "LOGIN_TIMEOUT"
+   },
+   "expect": {
+    "type": "error",
+    "code": "LOGIN_TIMEOUT"
+   }
+  },
+  {
+   "name": "échec du script",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "error",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "code": "AUTOMATION_FAILED"
+   },
+   "expect": {
+    "type": "error",
+    "code": "AUTOMATION_FAILED"
+   }
+  },
+  {
+   "name": "page Parent",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.parent.html",
+    "stage": "hooked"
+   },
+   "expect": {
+    "type": "progress",
+    "stage": "hooked"
+   },
+   "pageURL": "https://demo.index-education.net/pronote/mobile.parent.html?fd=1",
+   "frameURL": "https://demo.index-education.net/pronote/mobile.parent.html?fd=1"
+  },
+  {
+   "name": "page courante avec une autre requête",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": {
+    "type": "progress",
+    "stage": "hooked"
+   },
+   "pageURL": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1&login=true",
+   "frameURL": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1&login=true"
+  },
+  {
+   "name": "mauvais nonce",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMg",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "nonce absent",
+   "message": {
+    "version": 1,
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "version 2",
+   "message": {
+    "version": 2,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "version en texte",
+   "message": {
+    "version": "1",
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "version booléenne",
+   "message": {
+    "version": true,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "cadre secondaire",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null,
+   "mainFrame": false
+  },
+  {
+   "name": "cadre d'une autre origine",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null,
+   "frameURL": "https://ent.example.fr/cas/login"
+  },
+  {
+   "name": "vue partie sur l'ENT",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null,
+   "pageURL": "https://ent.example.fr/cas/login?service=x"
+  },
+  {
+   "name": "vue sur une autre page Pronote",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null,
+   "pageURL": "https://demo.index-education.net/pronote/eleve.html"
+  },
+  {
+   "name": "vue en http",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null,
+   "pageURL": "http://demo.index-education.net/pronote/mobile.eleve.html?fd=1"
+  },
+  {
+   "name": "url d'une autre page",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.parent.html",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "url avec requête",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "origin incohérente",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://autre.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked"
+   },
+   "expect": null
+  },
+  {
+   "name": "type inconnu",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "debug",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html"
+   },
+   "expect": null
+  },
+  {
+   "name": "étape inconnue",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "visible"
+   },
+   "expect": null
+  },
+  {
+   "name": "champ en trop",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "progress",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "stage": "hooked",
+    "extra": "x"
+   },
+   "expect": null
+  },
+  {
+   "name": "token sans login",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": null
+  },
+  {
+   "name": "login vide",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": null
+  },
+  {
+   "name": "login de 257 caractères",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": null
+  },
+  {
+   "name": "token de 15 caractères",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "x",
+    "token": "ttttttttttttttt"
+   },
+   "expect": null
+  },
+  {
+   "name": "token de 513 caractères",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "x",
+    "token": "ttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+   },
+   "expect": null
+  },
+  {
+   "name": "login avec saut de ligne",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "jean\ndupont",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": null
+  },
+  {
+   "name": "login avec caractère de contrôle C1",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "jeandupont",
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": null
+  },
+  {
+   "name": "token avec DEL",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "x",
+    "token": "tttttttttttttttttttt"
+   },
+   "expect": null
+  },
+  {
+   "name": "login numérique",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": 12345678,
+    "token": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+   },
+   "expect": null
+  },
+  {
+   "name": "code inconnu",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "error",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "code": "BAD_CONFIG"
+   },
+   "expect": null
+  },
+  {
+   "name": "message de plus de 4 Ko",
+   "message": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "type": "token",
+    "origin": "https://demo.index-education.net",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "login": "x",
+    "token": "tttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttttt"
+   },
+   "expect": null
+  },
+  {
+   "name": "message tableau",
+   "message": [
+    1,
+    2,
+    3
+   ],
+   "expect": null
+  },
+  {
+   "name": "message texte",
+   "message": "hooked",
+   "expect": null
+  }
+ ],
+ "configs": [
+  {
+   "name": "configuration complète",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "sans jetonCAS",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": null,
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "mode silencieux",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": false,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "page Parent",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.parent.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "page sans requête",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "instance à chemin propre",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://0750001a-1.index-education.net/pronote/primaire/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://0750001a-1.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "UUID en majuscules",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3F2A6C1E-8B4D-4E2F-9A7B-1C2D3E4F5A6B",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "champ inconnu ignoré",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600,
+    "futur": "x"
+   }
+  },
+  {
+   "name": "délai d'une seconde",
+   "valid": true,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 1
+   }
+  },
+  {
+   "name": "dossier de données macOS",
+   "valid": {
+    "macos": true,
+    "windows": false
+   },
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": "/Users/eleve/Library/Application Support/J-Method/ent",
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "dossier de données Windows",
+   "valid": {
+    "macos": false,
+    "windows": true
+   },
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": "C:\\Users\\eleve\\AppData\\Local\\J-Method\\ent",
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "dossier de données UNC",
+   "valid": {
+    "macos": false,
+    "windows": true
+   },
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": "\\\\serveur\\partage\\ent",
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "dossier de données relatif",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": "J-Method/ent",
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "dossier de données vide",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": "",
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "dossier de données avec saut de ligne",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": "/tmp/a\nb",
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "version absente",
+   "valid": false,
+   "config": {
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "version 2",
+   "valid": false,
+   "config": {
+    "version": 2,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "nonce trop court",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "abcdefghijklmno",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "nonce avec espace",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "abcdefgh ijklmnopq",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "nonce avec guillemet",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "abcdefghijklmnop\"",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "url en http",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "http://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "url d'une autre origine",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://autre.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "url hors page mobile",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/eleve.html",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "url avec fragment",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1#x",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "url avec identifiant avant l'hôte",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net@evil.example/pronote/mobile.eleve.html",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "url avec espace",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1 x",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "origine avec chemin",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net/pronote",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "origine avec port",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net:8443/pronote/mobile.eleve.html",
+    "allowedOrigin": "https://demo.index-education.net:8443",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "origine hors Index Education",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://pronote.example.fr/pronote/mobile.eleve.html",
+    "allowedOrigin": "https://pronote.example.fr",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "origine sans sous-domaine",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://index-education.net/pronote/mobile.eleve.html",
+    "allowedOrigin": "https://index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "origine en majuscules",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://DEMO.index-education.net/pronote/mobile.eleve.html",
+    "allowedOrigin": "https://DEMO.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "origine en http",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "http://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "UUID invalide",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "jetonCAS vide",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "jetonCAS avec point-virgule",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "abc;def",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "jetonCAS avec espace",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "abc def",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "jetonCAS absent",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "dossier de données absent",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "visible en texte",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": "true",
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "titre vide",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "titre avec saut de ligne",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion\nENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "script vide",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "",
+    "timeoutSeconds": 600
+   }
+  },
+  {
+   "name": "délai nul",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 0
+   }
+  },
+  {
+   "name": "délai de 601 s",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 601
+   }
+  },
+  {
+   "name": "délai non entier",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": 1.5
+   }
+  },
+  {
+   "name": "délai en texte",
+   "valid": false,
+   "config": {
+    "version": 1,
+    "nonce": "Q2xhdWRlLWVudC1ub25jZS0wMQ",
+    "url": "https://demo.index-education.net/pronote/mobile.eleve.html?fd=1",
+    "allowedOrigin": "https://demo.index-education.net",
+    "uuid": "3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b",
+    "casToken": "ST-1234-abcdEFGH_ijkl.mnop=",
+    "dataDirectory": null,
+    "visible": true,
+    "title": "Connexion à l'ENT",
+    "script": "(function(){})();",
+    "timeoutSeconds": "600"
+   }
+  },
+  {
+   "name": "ligne vide",
+   "valid": false,
+   "line": ""
+  },
+  {
+   "name": "pas du JSON",
+   "valid": false,
+   "line": "bonjour"
+  },
+  {
+   "name": "tableau JSON",
+   "valid": false,
+   "line": "[1,2]"
+  },
+  {
+   "name": "JSON tronqué",
+   "valid": false,
+   "line": "{\"version\":1"
+  }
+ ],
+ "modes": [
+  {
+   "name": "effacement",
+   "line": "{\"mode\":\"clear\"}",
+   "expect": "clear"
+  },
+  {
+   "name": "effacement avec espaces",
+   "line": " { \"mode\" : \"clear\" } ",
+   "expect": "clear"
+  },
+  {
+   "name": "tentative",
+   "line": "{\"version\": 1, \"nonce\": \"Q2xhdWRlLWVudC1ub25jZS0wMQ\", \"url\": \"https://demo.index-education.net/pronote/mobile.eleve.html?fd=1\", \"allowedOrigin\": \"https://demo.index-education.net\", \"uuid\": \"3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b\", \"casToken\": \"ST-1234-abcdEFGH_ijkl.mnop=\", \"dataDirectory\": null, \"visible\": true, \"title\": \"Connexion à l'ENT\", \"script\": \"(function(){})();\", \"timeoutSeconds\": 600}",
+   "expect": "attempt"
+  },
+  {
+   "name": "mode inconnu",
+   "line": "{\"mode\":\"erase\"}",
+   "expect": "bad"
+  },
+  {
+   "name": "mode en majuscules",
+   "line": "{\"mode\":\"CLEAR\"}",
+   "expect": "bad"
+  },
+  {
+   "name": "mode nul",
+   "line": "{\"mode\":null}",
+   "expect": "bad"
+  },
+  {
+   "name": "effacement avec un autre champ",
+   "line": "{\"mode\":\"clear\",\"version\":1}",
+   "expect": "bad"
+  },
+  {
+   "name": "tentative avec mode",
+   "line": "{\"version\": 1, \"nonce\": \"Q2xhdWRlLWVudC1ub25jZS0wMQ\", \"url\": \"https://demo.index-education.net/pronote/mobile.eleve.html?fd=1\", \"allowedOrigin\": \"https://demo.index-education.net\", \"uuid\": \"3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b\", \"casToken\": \"ST-1234-abcdEFGH_ijkl.mnop=\", \"dataDirectory\": null, \"visible\": true, \"title\": \"Connexion à l'ENT\", \"script\": \"(function(){})();\", \"timeoutSeconds\": 600, \"mode\": \"clear\"}",
+   "expect": "bad"
+  },
+  {
+   "name": "tentative avec mode attempt",
+   "line": "{\"version\": 1, \"nonce\": \"Q2xhdWRlLWVudC1ub25jZS0wMQ\", \"url\": \"https://demo.index-education.net/pronote/mobile.eleve.html?fd=1\", \"allowedOrigin\": \"https://demo.index-education.net\", \"uuid\": \"3f2a6c1e-8b4d-4e2f-9a7b-1c2d3e4f5a6b\", \"casToken\": \"ST-1234-abcdEFGH_ijkl.mnop=\", \"dataDirectory\": null, \"visible\": true, \"title\": \"Connexion à l'ENT\", \"script\": \"(function(){})();\", \"timeoutSeconds\": 600, \"mode\": \"attempt\"}",
+   "expect": "bad"
+  },
+  {
+   "name": "objet vide",
+   "line": "{}",
+   "expect": "bad"
+  }
+ ]
+}

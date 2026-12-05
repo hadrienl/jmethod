@@ -121,3 +121,13 @@ The desktop app has no WebView. It signs in directly on `<page>?login=true`:
 4. Then the same read-only calls as mobile. Error 25 blocks automatic logins for one hour. Error 8 or a lost session triggers one password re-login and one replay. More than 10 minutes idle triggers a re-login before reading.
 
 Double authentication (personal code or trusted device) is detected and explained to the user. It is not supported yet.
+
+## ENT sign-in through the mobile page (observed 2026-12-04)
+
+Details and rules: `ent-login.md`.
+
+- `infoMobileApp.json?id=0D264427-EEFC-4810-A9E9-346942A862A4` (GET, no cookie) returns `nomEtab`, `version`, `espaces[]` (`URL: mobile.eleve.html`, `genreEspace` 6 = students, 7 = parents) and `CAS {actif, casURL, jetonCAS}`. Four schools sampled at random in Île-de-France all had `CAS.actif: true`, each with a different ENT.
+- `mobile.eleve.html?fd=1` with the cookie `validationAppliMobile=<jetonCAS>` answers by a redirect to `casURL`; without it, the page shows the Pronote form.
+- The page calls `window.hookAccesDepuisAppli` (any User-Agent). `passerEnModeValidationAppliMobile('', uuid)` there makes it request a mobile token; after a successful login it publishes `window.loginState = {status: 0, libelle, login, mdp}` (`mdp`: 96 characters on the demo) before handling `actionsDoubleAuth`.
+- The page reads `modeCompLog` / `modeCompMdp` as numbers (`Genre > 0` lowercases), like the direct web login: token and QR logins treat a non-zero number as true too.
+- Public demo: a token obtained this way was refused by a token login (`Authentification`, error 23), and repeated failures locked the demo account ("Vous avez dépassé le nombre d'erreurs d'authentification autorisées"). The demo is known not to keep mobile tokens reliably; validate on a real account before concluding, one attempt at a time.

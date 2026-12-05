@@ -124,9 +124,12 @@ class DesktopTour {
             val viewportWidth = mutableIntStateOf(wideW)
             scene(wideW, wideH, container, owners, { viewportWidth.intValue }) {
                 if (demo) {
-                    waitForText("Se connecter")
+                    waitForText("Je connais le code de l’établissement")
                     shot(dir, "wide-$wideW-login")
+                    onNodeWithText("Je connais le code de l’établissement").performClick()
                     onNodeWithText("Code ou adresse de l’établissement").performTextInput("demo")
+                    onNodeWithText("Continuer").performClick()
+                    waitForText("Se connecter")
                     onNodeWithText("Identifiant").performTextInput("demonstration")
                     // Un mauvais mot de passe d’abord : refus de Pronote affiché sous le bouton.
                     onNodeWithText("Mot de passe").performTextInput("mauvais-mot-de-passe")

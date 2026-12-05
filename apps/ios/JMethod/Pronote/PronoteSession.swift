@@ -75,6 +75,14 @@ final class PronoteSession {
     private(set) var webVisible = false
     /// Raison pour laquelle la page officielle est affichée.
     private(set) var webMessage: String?
+    /// Connexion par l'ENT en cours (`ent-login.md`) : page mobile officielle masquée ou affichée.
+    private(set) var entActive = false
+    /// Feuille « Connexion à l'ENT » affichée (mode visible, ou mode silencieux révélé).
+    private(set) var entVisible = false
+    /// Message affiché au-dessus de la page de l'ENT (refus, session expirée).
+    private(set) var entMessage: String?
+    /// Parcours de la dernière connexion lancée depuis l'écran de connexion (indicateur sur le bon bouton).
+    private(set) var attemptMethod: PronoteVault.SignInMethod?
     /// Change à chaque déconnexion, changement d'enfant ou nouvelle connexion : l'aperçu du cahier de textes
     /// et ses pièces jointes téléchargées sont alors effacés.
     private(set) var notebookScope = 0
@@ -82,6 +90,16 @@ final class PronoteSession {
     /// WebView réelle, présente seulement quand aucun parcours de test n'est injecté.
     @ObservationIgnored let web: PronoteWebFlow?
     @ObservationIgnored private let page: LoginPageDriver
+    /// Page de l'ENT réelle, présente seulement quand aucun parcours de test n'est injecté.
+    @ObservationIgnored let entFlow: PronoteEntFlow?
+    @ObservationIgnored private let ent: EntPageDriver
+    /// Annuaire des établissements (écran de connexion) et `infoMobileApp.json` (jeton CAS frais à chaque tentative ENT).
+    @ObservationIgnored let directory: any SchoolDirectoryService
+    @ObservationIgnored private let clearEntData: () async -> Void
+    /// Lecture de `infoMobileApp.json` avant l'ouverture de la page de l'ENT.
+    @ObservationIgnored private var entPreparation: Task<Void, Never>?
+    /// Établissement de la tentative ENT en cours, enregistré après la réussite.
+    @ObservationIgnored private var pendingENT: PronoteVault.School?
     @ObservationIgnored private let vault: PronoteVault
     @ObservationIgnored private let makeClient: (PronoteCredentials) throws -> any PronoteSessionClient
     @ObservationIgnored private let clearWebData: () async -> Void
@@ -107,6 +125,9 @@ final class PronoteSession {
     @ObservationIgnored private var silentAttemptUsed = false
     /// Identifiants à enregistrer après une connexion réussie (« Rester connecté »), puis effacés de la mémoire.
     @ObservationIgnored private var pendingRemember: (school: PronoteVault.School, login: PronoteVault.SavedLogin)?
+    /// Établissement du formulaire Pronote, enregistré seulement après une connexion réussie : un essai raté ou annulé
+    /// ne remplace pas l'établissement mémorisé (compte ENT compris).
+    @ObservationIgnored private var pendingSchool: PronoteVault.School?
     @ObservationIgnored private var rememberLogin = true
     /// Origine de la page officielle de la tentative en cours : un QR d'une autre origine est refusé.
     @ObservationIgnored private var attemptOrigin: String?
@@ -114,6 +135,8 @@ final class PronoteSession {
     @ObservationIgnored private let now: () -> Date
 
     init(app: AppModel, vault: PronoteVault = .live, page: LoginPageDriver? = nil,
+         ent: EntPageDriver? = nil, directory: (any SchoolDirectoryService)? = nil,
+         clearEntData: @escaping () async -> Void = { await PronoteEntFlow.clearPersistentData() },
          clearWebData: @escaping () async -> Void = { await PronoteWebFlow.clearWebsiteData() },
          throttle: PronoteThrottle = .live, now: @escaping () -> Date = Date.init,
          makeClient: ((PronoteCredentials) throws -> any PronoteSessionClient)? = nil) {
@@ -130,17 +153,28 @@ final class PronoteSession {
             self.page = flow
             self.web = flow
         }
+        if let ent {
+            self.ent = ent
+            self.entFlow = nil
+        } else {
+            let flow = PronoteEntFlow()
+            self.ent = flow
+            self.entFlow = flow
+        }
+        self.directory = directory ?? LiveSchoolDirectory()
+        self.clearEntData = clearEntData
         self.makeClient = makeClient ?? { try PronoteClient(credentials: $0) }
         // Trousseau inaccessible pour l'instant (lancement en arrière-plan avant le premier déverrouillage) :
         // la connexion est supposée présente ; rien n'est effacé, la reprise relira le jeton.
         let saved = vault.credentialsState ?? true
         hasSavedConnection = saved
-        let canRelogin = vault.needsSilentRelogin && vault.autoReloginEnabled && vault.loadLogin()?.password != nil
+        let canRelogin = vault.needsSilentRelogin && vault.canSilentlyRelogin
         access = saved || canRelogin ? .resuming : .signedOut
         school = vault.loadSchool()
         savedLogin = vault.loadLogin()
         selectedChildId = vault.loadSelectedChild()
         self.page.onEvent = { [weak self] event in self?.handle(event) }
+        self.ent.onEvent = { [weak self] event in self?.handleENT(event) }
     }
 
     var isWorking: Bool { phase.isWorking }
@@ -154,7 +188,7 @@ final class PronoteSession {
         phase = .failed
         silentRelogin = false
         if access == .connected { return }
-        let canRelogin = vault.autoReloginEnabled && vault.loadLogin()?.password != nil
+        let canRelogin = vault.canSilentlyRelogin
         access = hasSavedConnection || canRelogin || account != nil ? .offline : .signedOut
     }
 
@@ -193,7 +227,7 @@ final class PronoteSession {
         // Aperçus Debug : aucune connexion automatique au retour au premier plan.
         if previewOnly { return }
         #endif
-        guard resumed, !isWorking, !tokenLoginInFlight, relogin == nil, !webActive, !throttle.isBlocked(now: now) else { return }
+        guard resumed, !isWorking, !tokenLoginInFlight, relogin == nil, !webActive, !entActive, !throttle.isBlocked(now: now) else { return }
         if vault.needsSilentRelogin && vault.autoReloginEnabled {
             handleRefusedToken()
         } else if access == .connected, Self.shouldSyncOnForeground(lastSync: app?.lastPronoteSync, now: now) {
@@ -220,7 +254,7 @@ final class PronoteSession {
 
     /// Les feuilles et leurs programmes restent utilisables sans compte Pronote.
     func useLocally() {
-        guard access == .signedOut, !isWorking, !webActive else { return }
+        guard access == .signedOut, !isWorking, !webActive, !entActive else { return }
         resumed = true
         access = .offline
     }
@@ -253,7 +287,7 @@ final class PronoteSession {
 
     /// Formulaire de connexion : la page officielle reste masquée et reçoit les identifiants une seule fois.
     /// Avec « Rester connecté », établissement, identifiant et mot de passe sont enregistrés après la réussite.
-    func signIn(school input: String, account type: PronoteAccountType, username: String, password: String, remember: Bool) {
+    func signIn(school input: String, account type: PronoteAccountType, username: String, password: String, remember: Bool, name: String? = nil) {
         cancel()
         errorMessage = nil
         let user = username.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -269,10 +303,10 @@ final class PronoteSession {
             guard PronoteURL.trustedPages.contains(url.lastPathComponent.lowercased()) else {
                 throw PronoteFailure.invalid("url", "Cette adresse ne correspond pas à un espace Élève ou Parent.")
             }
-            let remembered = PronoteVault.School(input: input.trimmingCharacters(in: .whitespacesAndNewlines), account: resolved.account)
-            school = remembered
-            vault.saveSchool(remembered)
+            let remembered = PronoteVault.School(input: input.trimmingCharacters(in: .whitespacesAndNewlines), account: resolved.account, name: name)
+            pendingSchool = remembered
             rememberLogin = remember
+            attemptMethod = .pronote
             pendingRemember = remember ? (remembered, .init(username: user, password: password)) : nil
             silentRelogin = false
             webActive = true
@@ -396,7 +430,10 @@ final class PronoteSession {
             task = nil
         }
         page.close()
+        closeENT()
+        pendingENT = nil
         pendingRemember = nil
+        pendingSchool = nil
         let wasSilent = silentRelogin
         silentRelogin = false
         webActive = false
@@ -423,6 +460,8 @@ final class PronoteSession {
         vault.removeConnection(forgetLogin: forgetLogin)
         BackgroundRefresh.cancel()
         await clearWebData()
+        // Session web de l'ENT (cookies de l'ENT et d'ÉduConnect) effacée elle aussi.
+        await clearEntData()
         app?.clearPronoteData()
         notebookScope += 1
         await client?.invalidate()
@@ -479,7 +518,7 @@ final class PronoteSession {
     /// jeton renouvelé enregistré immédiatement, synchronisation des 14 jours. Jeton refusé : rien d'autre n'est tenté,
     /// la reconnexion silencieuse est marquée pour le prochain premier plan.
     func backgroundRefresh(now: Date = Date()) async -> BackgroundResult {
-        guard !isWorking, !tokenLoginInFlight, relogin == nil, !webActive else { return .busy }
+        guard !isWorking, !tokenLoginInFlight, relogin == nil, !webActive, !entActive else { return .busy }
         guard !throttle.isBlocked(now: now) else { return .blocked }
         guard let saved = try? vault.loadCredentials() else { return .noConnection }
         await app?.ensureLoaded()
@@ -537,6 +576,7 @@ final class PronoteSession {
             } else {
                 // Mot de passe saisi refusé : celui éventuellement enregistré est aussi effacé.
                 pendingRemember = nil
+                pendingSchool = nil
                 vault.removePassword()
                 savedLogin = vault.loadLogin()
                 errorMessage = message
@@ -545,6 +585,7 @@ final class PronoteSession {
         case .failed(let message):
             closePage()
             pendingRemember = nil
+            pendingSchool = nil
             if silentRelogin {
                 silentRelogin = false
                 errorMessage = message
@@ -569,6 +610,9 @@ final class PronoteSession {
         vault.removeCredentials()
         hasSavedConnection = false
         client = nil
+        if let school = vault.loadSchool(), school.method == .ent {
+            return handleRefusedENTToken(school: school, userInitiated: userInitiated)
+        }
         guard vault.autoReloginEnabled, let login = vault.loadLogin(), let password = login.password, let school = vault.loadSchool() else {
             signOut(message: "Ta session Pronote a expiré. Reconnecte-toi.")
             return
@@ -610,6 +654,191 @@ final class PronoteSession {
         if access == .signedOut { access = .resuming }
         attemptOrigin = PronoteURL.origin(url)
         page.start(url: url, username: username, password: password)
+    }
+
+    // MARK: Connexion par l'ENT
+
+    nonisolated static let entMFAMessage = "Pronote demande une vérification de sécurité : termine-la dans la page."
+    nonisolated static let unreachableMessage = "Pronote est injoignable. Vérifie ta connexion internet."
+
+    /// Racine Pronote d'un établissement enregistré (adresse de l'espace web, code ou hôte), si elle est prise en charge.
+    nonisolated static func root(of school: PronoteVault.School) -> String? {
+        SchoolDirectory.root(PronoteURL.resolve(school.input, account: school.account).address)
+    }
+
+    /// « Se connecter avec l'ENT ou ÉduConnect » : page mobile officielle affichée aussitôt ; la page rend un jeton mobile,
+    /// qui sert au login natif par jeton existant (`ent-login.md`). L'app ne voit pas ce que l'utilisateur tape dans l'ENT.
+    /// `remember` (« Rester connecté ») conserve la session web de l'ENT sur l'appareil pour la reconnexion silencieuse.
+    func signInWithENT(root: String, account type: PronoteAccountType, name: String?, remember: Bool) {
+        cancel()
+        errorMessage = nil
+        guard SchoolDirectory.root(root) == root else {
+            return fail(PronoteFailure.invalid("url", "Cette adresse ne correspond pas à un espace Élève ou Parent."))
+        }
+        let remembered = PronoteVault.School(input: SchoolDirectory.webPage(root: root, account: type), account: type,
+                                             name: name, method: .ent, keepSession: remember)
+        attemptMethod = .ent
+        startENT(school: remembered, root: root, silent: false)
+    }
+
+    /// Tentative ENT : `infoMobileApp.json` relu pour un `jetonCAS` frais, puis page mobile (visible, ou masquée en mode
+    /// silencieux). Un compte ENT n'a jamais de mot de passe enregistré.
+    private func startENT(school: PronoteVault.School, root: String, silent: Bool) {
+        let attempt = UUID()
+        generation = attempt
+        silentRelogin = silent
+        pendingRemember = nil
+        pendingSchool = nil
+        rememberLogin = false
+        pendingENT = school
+        errorMessage = nil
+        phase = .signingIn
+        entActive = true
+        entVisible = !silent
+        entMessage = nil
+        if silent, access == .signedOut { access = .resuming }
+        let directory = self.directory
+        let keep = school.keepSession == true
+        entPreparation = Task { [weak self] in
+            let info: SchoolInstanceInfo?
+            do {
+                // Réponse illisible : infos inconnues (nil), la page s'ouvre sans jeton CAS.
+                info = try await directory.info(root: root)
+            } catch {
+                guard let self, !Task.isCancelled, self.generation == attempt else { return }
+                self.entFailed(message: Self.unreachableMessage)
+                return
+            }
+            guard let self, !Task.isCancelled, self.generation == attempt else { return }
+            // « Rester connecté » désactivé : la session ENT gardée jusqu'ici est effacée, la tentative n'en garde aucune.
+            if !keep { await self.clearEntData() }
+            guard !Task.isCancelled, self.generation == attempt else { return }
+            self.entPreparation = nil
+            self.ent.start(.init(root: root, account: school.account, uuid: self.vault.applicationUUID(),
+                                 casToken: info?.casToken, persistent: keep, visible: !silent))
+        }
+    }
+
+    private func handleENT(_ event: PronoteEntFlow.Event) {
+        guard entActive else { return }
+        switch event {
+        case .reveal(let message):
+            entVisible = true
+            entMessage = message
+        case .token(let login, let token):
+            // La vue est déjà détruite par le flux ; le jeton sert une seule fois au login natif.
+            entActive = false
+            entVisible = false
+            entMessage = nil
+            entPreparation = nil
+            guard let school = pendingENT, let root = Self.root(of: school),
+                  let url = try? PronoteEntFlow.tokenLoginURL(root: root, account: school.account) else {
+                return entFailed(message: PronoteEntFlow.failedMessage)
+            }
+            connectENT(PronoteCredentials(url: url, username: login, password: token, uuid: vault.applicationUUID(), clientIdentifier: nil),
+                       school: school, root: root)
+        case .failed(let message):
+            entFailed(message: message)
+        }
+    }
+
+    /// Tentative ENT terminée sans jeton (délai, page injoignable, annulation par la page).
+    private func entFailed(message: String) {
+        closeENT()
+        pendingENT = nil
+        errorMessage = message
+        if silentRelogin { silentFailedWithoutRejection() } else { phase = .failed }
+    }
+
+    /// Login natif par jeton (mode `token`, UUID appli stable) avec le jeton rendu par la page de l'ENT. Le jeton
+    /// renouvelé est enregistré dès sa réception pour cette tentative ; l'établissement l'est après la réussite.
+    private func connectENT(_ credentials: PronoteCredentials, school: PronoteVault.School, root: String) {
+        task?.cancel()
+        let attempt = UUID()
+        generation = attempt
+        errorMessage = nil
+        phase = .nativeAuthentication
+        let epoch = self.epoch
+        task = Task { [weak self] in
+            guard let self else { return }
+            var adopted = false
+            do {
+                let client = try self.makeClient(credentials)
+                let account = try await client.login(mode: .token, persist: self.newLoginPersister(attempt: attempt, epoch: epoch))
+                guard epoch == self.epoch, self.generation == attempt else { return }
+                try Task.checkCancellation()
+                try self.vault.saveCredentials(await client.credentialSnapshot())
+                self.rememberSchool(school)
+                self.pendingENT = nil
+                self.adopt(client: client, account: account)
+                adopted = true
+                self.phase = .synchronizing
+                let child = self.selectedChildId
+                let lessons = try await self.withSession { try await $0.timetable(days: PronoteClient.maximumDays, childId: child, now: Date()) }
+                guard epoch == self.epoch, self.generation == attempt else { return }
+                self.finish(lessons: lessons, epoch: epoch)
+            } catch {
+                guard epoch == self.epoch, self.generation == attempt, !(error is CancellationError) else { return }
+                if adopted { self.connectionFailed(error, mode: .token) } else { self.entLoginFailed(error, school: school, root: root) }
+            }
+        }
+    }
+
+    /// Échec du login par jeton ENT. Double authentification (actions 3 ou 5) : rien n'est contourné, le jeton est
+    /// effacé et le flux existant page officielle + QR prend le relais, page visible dès le départ et sans identifiants,
+    /// sur l'adresse nue (passage par l'ENT), où la vérification se fait. Erreur 25 : règles actuelles.
+    private func entLoginFailed(_ error: Error, school: PronoteVault.School, root: String) {
+        throttle.note(error, now: now())
+        pendingENT = nil
+        if (error as? PronoteFailure)?.code == "mfa",
+           let url = try? PronoteURL.validated(SchoolDirectory.webPage(root: root, account: school.account)) {
+            vault.removeCredentials()
+            hasSavedConnection = false
+            client = nil
+            account = nil
+            rememberSchool(school)
+            errorMessage = nil
+            phase = .signingIn
+            webActive = true
+            webVisible = true
+            webMessage = Self.entMFAMessage
+            attemptOrigin = PronoteURL.origin(url)
+            page.startVisible(url: url, message: Self.entMFAMessage)
+            return
+        }
+        let wasSilent = silentRelogin
+        silentRelogin = false
+        if (error as? PronoteFailure)?.code == "login" {
+            errorMessage = PronoteEntFlow.refusedMessage
+            phase = .failed
+        } else {
+            fail(error)
+        }
+        if wasSilent { silentFailedWithoutRejection() }
+    }
+
+    /// Jeton refusé d'un compte ENT : une seule reconnexion silencieuse par jeton refusé, au premier plan, si la session
+    /// de l'ENT est conservée (« Rester connecté ») ; sinon écran de connexion sur l'établissement mémorisé
+    /// (« Se reconnecter avec l'ENT »).
+    private func handleRefusedENTToken(school: PronoteVault.School, userInitiated: Bool) {
+        guard vault.autoReloginEnabled, school.keepSession == true, let root = Self.root(of: school) else {
+            signOut(message: "Ta session Pronote a expiré. Reconnecte-toi.")
+            return
+        }
+        vault.setNeedsSilentRelogin(true)
+        if isBlocked { return showBlocked() }
+        guard userInitiated || (!silentAttemptUsed && throttle.silentAllowed(now: now())) else {
+            if access == .resuming || access == .signedOut { access = .offline }
+            return
+        }
+        silentAttemptUsed = true
+        throttle.recordSilentAttempt(now: now())
+        startENT(school: school, root: root, silent: true)
+    }
+
+    private func rememberSchool(_ remembered: PronoteVault.School) {
+        vault.saveSchool(remembered)
+        school = remembered
     }
 
     private func connect(_ credentials: PronoteCredentials, mode: PronoteClient.LoginMode) {
@@ -669,6 +898,11 @@ final class PronoteSession {
         hasSavedConnection = true
         vault.setNeedsSilentRelogin(false)
         vault.setAutoReloginEnabled(true)
+        if let pendingSchool {
+            vault.saveSchool(pendingSchool)
+            school = pendingSchool
+        }
+        pendingSchool = nil
         if let remember = pendingRemember {
             vault.saveSchool(remember.school)
             vault.saveLogin(remember.login)
@@ -679,6 +913,7 @@ final class PronoteSession {
             savedLogin = vault.loadLogin()
         }
         pendingRemember = nil
+        pendingSchool = nil
         silentRelogin = false
         self.client = client
         self.account = account
@@ -725,6 +960,7 @@ final class PronoteSession {
         app?.applyPronote(lessons: lessons, syncedAt: Date())
         silentAttemptUsed = false
         closePage()
+        closeENT()
         errorMessage = nil
         phase = .ready
         access = .connected
@@ -750,6 +986,7 @@ final class PronoteSession {
         let wasSilent = silentRelogin
         silentRelogin = false
         pendingRemember = nil
+        pendingSchool = nil
         fail(error)
         if mode == .token, Self.classifyResumeFailure(error) == .signInRequired {
             handleRefusedToken()
@@ -788,6 +1025,16 @@ final class PronoteSession {
         webActive = false
         webVisible = false
         webMessage = nil
+    }
+
+    /// Fin de la tentative ENT : préparation annulée, script arrêté, vue détruite.
+    private func closeENT() {
+        entPreparation?.cancel()
+        entPreparation = nil
+        ent.close()
+        entActive = false
+        entVisible = false
+        entMessage = nil
     }
 
     private func fail(_ failure: Error) {

@@ -284,8 +284,9 @@ class PronoteClient(
                 .put("demandeConnexionAppliMobile", mode == Mode.QR).put("demandeConnexionAppliMobileJeton", mode == Mode.QR)
                 .put("enConnexionAppliMobile", mode == Mode.TOKEN).put("uuidAppliMobile", if (web) "" else credentials.uuid).put("loginTokenSAV", ""),
         )
-        // Page web : `modeCompLog`/`modeCompMdp` valent 0 ou 1 (observé en 2026) ; vrais au sens de pronotepy.
-        fun caseInsensitive(name: String) = identification.optBoolean(name) || (web && identification.optInt(name, 0) != 0)
+        // `modeCompLog`/`modeCompMdp` : booléens ou nombres (0 ou 1 observés en 2026). Comme la page
+        // officielle (`Genre > 0`), un nombre non nul vaut vrai, quel que soit le mode.
+        fun caseInsensitive(name: String) = identification.optBoolean(name) || (identification.opt(name) as? Number)?.toDouble()?.let { it != 0.0 } == true
         val username = if (caseInsensitive("modeCompLog")) credentials.username.lowercase() else credentials.username
         val password = if (caseInsensitive("modeCompMdp")) credentials.password.lowercase() else credentials.password
         val authKey = PronoteCrypto.md5((username + PronoteCrypto.sha256Upper(identification.optString("alea") + password)).toByteArray(UTF_8))

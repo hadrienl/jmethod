@@ -31,7 +31,8 @@ final class SessionExpiryTests: XCTestCase {
         let server = ScriptedPronoteServer()
         let throttle = PronoteThrottle(suiteName: suite + "-throttle")
         let clock = SessionTests.TestClock()
-        let session = PronoteSession(app: app, vault: vault, page: FakePage(), clearWebData: {}, throttle: throttle, now: { clock.now }) {
+        let session = PronoteSession(app: app, vault: vault, page: FakePage(), ent: FakeEntPage(), directory: FakeDirectory(), clearEntData: {},
+                                     clearWebData: {}, throttle: throttle, now: { clock.now }) {
             try PronoteClient(credentials: $0, transport: server)
         }
         return Setup(session: session, vault: vault, app: app, server: server, throttle: throttle, clock: clock)

@@ -71,6 +71,9 @@ compose.desktop {
             description = "Révisions espacées à partir de Pronote"
             vendor = "J-Method"
             copyright = "J-Method"
+            // Auxiliaire de connexion ENT (apps/desktop-helpers), copié par la CI dans resources/macos ou
+            // resources/windows ; lu à l'exécution dans `compose.application.resources.dir`.
+            appResourcesRootDir.set(project.file("resources"))
             // Modules du JDK embarqué en plus de ceux de Compose : suggestRuntimeModules (java.instrument,
             // jdk.unsupported), HTTPS ECDHE (jdk.crypto.ec), lecteurs d’écran Windows (jdk.accessibility).
             modules("java.instrument", "java.naming", "jdk.accessibility", "jdk.crypto.ec", "jdk.unsupported")

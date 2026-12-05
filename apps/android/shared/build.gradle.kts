@@ -16,6 +16,12 @@ plugins {
 /** Dossier partagé avec iOS : vecteurs protocole et vecteurs métier lus par les tests JVM. */
 val sharedDir: Directory = rootProject.layout.projectDirectory.dir("../../native/shared")
 
+/** Script de la connexion par l’ENT, embarqué dans l’app ordinateur (seul fichier partagé copié). */
+val entHookResources = tasks.register<Sync>("entHookResources") {
+    from(sharedDir.file("PronoteEntHook.js"))
+    into(layout.buildDirectory.dir("generated/entHook"))
+}
+
 kotlin {
     androidTarget {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -44,6 +50,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
         }
         val desktopMain by getting {
+            resources.srcDir(entHookResources)
             dependencies {
                 implementation(libs.kotlinx.coroutines.swing)
                 implementation(libs.org.json)
@@ -54,6 +61,7 @@ kotlin {
             dependencies {
                 implementation(libs.junit)
                 implementation(libs.org.json)
+                implementation(libs.kotlinx.coroutines.test)
                 implementation(compose.desktop.currentOs)
                 implementation(compose.desktop.uiTestJUnit4)
             }

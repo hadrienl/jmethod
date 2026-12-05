@@ -19,7 +19,10 @@ final class FakePage: LoginPageDriver {
     private(set) var starts: [(url: URL, username: String, password: String)] = []
     private(set) var closes = 0
     private(set) var verifications: [String] = []
+    /// Repli double authentification d'un compte ENT : page visible dès le départ, sans identifiants.
+    private(set) var visibleStarts: [(url: URL, message: String)] = []
     func start(url: URL, username: String, password: String) { starts.append((url, username, password)) }
+    func startVisible(url: URL, message: String) { visibleStarts.append((url, message)) }
     func close() { closes += 1 }
     func setPageVisible(_ visible: Bool) {}
     func revealForVerification(_ message: String) { verifications.append(message) }
@@ -137,7 +140,8 @@ final class SessionTests: XCTestCase {
         if existingThrottle == nil { addTeardownBlock { UserDefaults().removePersistentDomain(forName: throttleSuite) } }
         let throttle = existingThrottle ?? PronoteThrottle(suiteName: throttleSuite)
         let clock = existingClock ?? TestClock()
-        let session = PronoteSession(app: app, vault: vault, page: page, clearWebData: {}, throttle: throttle, now: { clock.now }) { credentials in
+        let session = PronoteSession(app: app, vault: vault, page: page, ent: FakeEntPage(), directory: FakeDirectory(), clearEntData: {},
+                                     clearWebData: {}, throttle: throttle, now: { clock.now }) { credentials in
             FakeClient(credentials: credentials, token: token, qr: qr, counter: counter)
         }
         return Setup(session: session, vault: vault, page: page, app: app, counter: counter, throttle: throttle, clock: clock)
@@ -311,7 +315,8 @@ final class SessionTests: XCTestCase {
         await setup.session.disconnect(forgetLogin: false)
         // Lancement suivant : formulaire prérempli, aucune reconnexion silencieuse.
         setup.vault.setNeedsSilentRelogin(true)
-        let next = PronoteSession(app: setup.app, vault: setup.vault, page: setup.page, clearWebData: {}, throttle: setup.throttle, now: { setup.clock.now }) { credentials in
+        let next = PronoteSession(app: setup.app, vault: setup.vault, page: setup.page, ent: FakeEntPage(), directory: FakeDirectory(), clearEntData: {},
+                                  clearWebData: {}, throttle: setup.throttle, now: { setup.clock.now }) { credentials in
             FakeClient(credentials: credentials, token: .refused, qr: .success(rotatedToken: "t3"), counter: setup.counter)
         }
         XCTAssertEqual(next.access, .signedOut)

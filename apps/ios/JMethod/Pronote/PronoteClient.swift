@@ -136,7 +136,7 @@ actor PronoteClient: PronoteSessionClient {
         ])
         let authenticationKey = ProtocolCodec.authenticationKey(
             username: credentials.username, password: credentials.password, alea: ProtocolJSON.string(identification["alea"]),
-            lowercaseUsername: ProtocolJSON.bool(identification["modeCompLog"]), lowercasePassword: ProtocolJSON.bool(identification["modeCompMdp"])
+            lowercaseUsername: Self.foldsCase(identification["modeCompLog"]), lowercasePassword: Self.foldsCase(identification["modeCompMdp"])
         )
         let challenge = try ProtocolCodec.challengeResponse(ProtocolJSON.string(identification["challenge"]), key: authenticationKey, iv: iv)
         // Dernier point d'annulation : une fois l'Authentification envoyée, Pronote fait tourner le jeton. La suite va
@@ -168,6 +168,18 @@ actor PronoteClient: PronoteSessionClient {
             name: ProtocolJSON.string(userResource["L"]),
             children: childResources.map { .init(id: ProtocolJSON.string($0["N"]), name: ProtocolJSON.string($0["L"])) }
         )
+    }
+
+    /// `modeCompLog` / `modeCompMdp` : booléen, ou nombre (0 ou 1 observés en 2026). Comme la page officielle
+    /// (`Genre > 0`), un nombre non nul vaut vrai, quel que soit le mode (QR, jeton, jeton obtenu par l'ENT).
+    nonisolated static func foldsCase(_ value: Any?) -> Bool {
+        let value = ProtocolJSON.unwrap(value)
+        if let number = value as? NSNumber {
+            return CFGetTypeID(number) == CFBooleanGetTypeID() ? number.boolValue : number.doubleValue != 0
+        }
+        guard let text = (value as? String)?.trimmingCharacters(in: .whitespaces).lowercased() else { return false }
+        if text == "true" { return true }
+        return Double(text).map { $0 != 0 && $0.isFinite } ?? false
     }
 
     /// Authentification, clé de session et enregistrement immédiat du jeton renouvelé, sans point d'annulation.

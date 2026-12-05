@@ -11,4 +11,9 @@ interface SessionVault {
     fun needsRelogin(): Boolean
     fun markNeedsRelogin()
     fun clear()
+    /**
+     * Le jeton mobile survit-il à la fermeture de l’app ? Toujours sur téléphone (le jeton est la
+     * session) ; sur ordinateur, seulement avec « Rester connecté » (connexion par l’ENT).
+     */
+    fun setPersistent(persistent: Boolean) {}
 }

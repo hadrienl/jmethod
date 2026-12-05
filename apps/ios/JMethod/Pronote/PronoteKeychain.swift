@@ -61,9 +61,43 @@ struct KeychainItemStore: SecureItemStore {
 /// identifiant et mot de passe si « Rester connecté » est activé, et reconnexion à faire au prochain premier plan.
 struct PronoteVault: Sendable {
     struct School: Codable, Equatable, Sendable {
-        /// Saisie de l'utilisateur telle quelle (code, hôte ou adresse).
+        /// Saisie de l'utilisateur telle quelle (code, hôte ou adresse), ou adresse de l'espace web
+        /// (`<racine>/eleve.html`) pour un établissement choisi dans la liste.
         var input: String
         var account: PronoteAccountType
+        /// Nom affiché (`name` du contrat) ; nil pour un ancien enregistrement.
+        var name: String?
+        /// Parcours de connexion (`method` du contrat) ; `pronote` pour un ancien enregistrement.
+        var method: SignInMethod
+        /// Compte ENT avec « Rester connecté » : session web de l'ENT conservée, reconnexion silencieuse permise.
+        /// Champ propre à iOS (le contrat ne fixe que `name` et `method`).
+        var keepSession: Bool?
+
+        init(input: String, account: PronoteAccountType, name: String? = nil, method: SignInMethod = .pronote, keepSession: Bool? = nil) {
+            self.input = input
+            self.account = account
+            self.name = name
+            self.method = method
+            self.keepSession = keepSession
+        }
+
+        private enum CodingKeys: String, CodingKey { case input, account, name, method, keepSession }
+
+        init(from decoder: Decoder) throws {
+            let container = try decoder.container(keyedBy: CodingKeys.self)
+            input = try container.decode(String.self, forKey: .input)
+            account = try container.decode(PronoteAccountType.self, forKey: .account)
+            name = try container.decodeIfPresent(String.self, forKey: .name)
+            // Ancien enregistrement sans `method` ou valeur inconnue : formulaire Pronote.
+            method = (try? container.decodeIfPresent(String.self, forKey: .method)).flatMap { $0 }.flatMap(SignInMethod.init(rawValue:)) ?? .pronote
+            keepSession = try? container.decodeIfPresent(Bool.self, forKey: .keepSession)
+        }
+    }
+
+    /// `pronote` : formulaire natif (identifiant et mot de passe Pronote) ; `ent` : page mobile officielle par l'ENT,
+    /// sans aucun mot de passe enregistré.
+    enum SignInMethod: String, Codable, Sendable {
+        case pronote, ent
     }
 
     /// Identifiant et mot de passe enregistrés avec « Rester connecté ». Le mot de passe disparaît
@@ -146,6 +180,14 @@ struct PronoteVault: Sendable {
 
     func loadSchool() -> School? { decode(School.self, Key.school) }
     func saveSchool(_ school: School) { encode(school, Key.school) }
+
+    /// Reconnexion silencieuse possible : mot de passe enregistré (compte Pronote) ou session ENT conservée (compte ENT),
+    /// et reconnexion automatique non coupée par une déconnexion volontaire.
+    var canSilentlyRelogin: Bool {
+        guard autoReloginEnabled else { return false }
+        if let school = loadSchool(), school.method == .ent { return school.keepSession == true }
+        return loadLogin()?.password != nil
+    }
 
     func loadLogin() -> SavedLogin? { decode(SavedLogin.self, Key.login) }
     func saveLogin(_ login: SavedLogin) { encode(login, Key.login) }

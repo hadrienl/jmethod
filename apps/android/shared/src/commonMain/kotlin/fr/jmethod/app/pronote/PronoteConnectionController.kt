@@ -47,9 +47,16 @@ enum class LoginFlow { OFFICIAL_PAGE, DIRECT }
 enum class AccountType(val page: String) { STUDENT("eleve.html"), PARENT("parent.html") }
 
 data class LoginForm(
-    /** Code de l’établissement (`abcd1234`), host ou adresse complète. */
+    /** Code de l’établissement (`abcd1234`), host, adresse complète ou racine choisie dans l’annuaire. */
     val school: String = "",
+    /** Nom affiché de l’établissement (annuaire, `infoMobileApp.json` ou établissement mémorisé). */
+    val schoolName: String = "",
     val accountType: AccountType = AccountType.STUDENT,
+    /**
+     * Élève ou Parent choisi par l’utilisateur, imposé (un seul espace, adresse `parent.html`) ou mémorisé :
+     * sinon rien n’est présélectionné et la connexion attend ce choix quand les deux espaces existent.
+     */
+    val accountChosen: Boolean = false,
     val username: String = "",
     val password: String = "",
     /** « Rester connecté » : identifiant et mot de passe enregistrés chiffrés après une connexion réussie. */
@@ -61,7 +68,7 @@ data class LoginForm(
     val passwordFromStore: Boolean = false,
 ) {
     override fun toString(): String =
-        "LoginForm(school=$school, accountType=$accountType, username=<masqué>, password=<masqué>, stayConnected=$stayConnected)"
+        "LoginForm(school=<masqué>, accountType=$accountType, username=<masqué>, password=<masqué>, stayConnected=$stayConnected)"
 
     /** Nouvelle valeur du champ mot de passe ; un mot de passe enregistré n’est jamais conservé partiellement. */
     fun editPassword(value: String): LoginForm {
@@ -72,6 +79,9 @@ data class LoginForm(
 }
 
 data class PronoteAccount(val name: String, val children: List<Child>, val selectedChildId: String?)
+
+/** Page de la tentative en cours : page officielle (formulaire, QR) ou page mobile de l’ENT. */
+enum class PageKind { OFFICIAL, ENT }
 
 /** Accès à l’app : il faut une connexion Pronote active (ou une session enregistrée, hors ligne). */
 enum class AccessPhase {
@@ -103,6 +113,16 @@ data class PronoteUiState(
     val isError: Boolean = false,
     /** Erreur affichée sous le bouton « Se connecter ». */
     val formError: String? = null,
+    /** Page utilisée par la tentative en cours ([browserStarted]). */
+    val pageKind: PageKind = PageKind.OFFICIAL,
+    /** Parcours ENT possible sur cet appareil (WebView compatible, auxiliaire présent sur ordinateur). */
+    val entAvailable: Boolean = false,
+    /** Refus non terminal affiché au-dessus de la page de l’ENT. */
+    val entError: String? = null,
+    /** Méthode de l’établissement mémorisé : « Se reconnecter avec l’ENT » pour un compte ENT. */
+    val savedMethod: LoginMethod? = null,
+    /** Jeton refusé d’un compte ENT : « Se reconnecter avec l’ENT » sur l’établissement mémorisé. */
+    val entReconnect: Boolean = false,
 )
 
 /**
@@ -142,11 +162,15 @@ class PronoteConnectionController(
     private val loginFlow: LoginFlow = LoginFlow.OFFICIAL_PAGE,
     /** Appareil dans les messages : « ce téléphone » ou « cet ordinateur ». */
     private val device: String = "ce téléphone",
+    /** Page de connexion à l’ENT (WebView sur Android, auxiliaire sur ordinateur). */
+    private val entPage: EntPage = NoEntPage,
+    /** Contenu de `PronoteEntHook.js`. */
+    private val entScript: () -> String = { "" },
+    /** `infoMobileApp.json` relu au début de chaque connexion par l’ENT (`jetonCAS` frais). */
+    private val directory: SchoolDirectoryClient? = null,
 ) {
     private val direct = loginFlow == LoginFlow.DIRECT
-    /** Reconnexion d’une session établie : par jeton (mobile) ou par mot de passe (connexion directe). */
-    private val reloginMode = if (direct) PronoteClient.Mode.PASSWORD else PronoteClient.Mode.TOKEN
-    private val state = MutableStateFlow(PronoteUiState())
+    private val state = MutableStateFlow(PronoteUiState(entAvailable = entPage.available))
     val uiState: StateFlow<PronoteUiState> = state.asStateFlow()
 
     private val generation = AtomicInteger(0)
@@ -168,11 +192,28 @@ class PronoteConnectionController(
     /** Une seule reconnexion silencieuse automatique par jeton refusé. */
     private var silentUsed = false
 
+    // Tentative par l’ENT : nonce, racine, espace, UUID appli et minuteries du mode silencieux.
+    private var entActive = false
+    /** Premier jeton valide revendiqué : tout message ultérieur de la page est ignoré. */
+    private var entClaimed = false
+    private var entNonce = ""
+    private var entOrigin = ""
+    private var entRoot = ""
+    private var entType = AccountType.STUDENT
+    private var entUuid = ""
+    private var entPersistent = false
+    /** Page silencieuse devenue visible (ou tentative visible dès le départ). */
+    private var entRevealed = false
+    private val entTimers = mutableListOf<Job>()
+    /** Page hors de l’origine Pronote en mode silencieux : révélée si elle reste affichée 2 s. */
+    private var entOffOrigin: Job? = null
+
     init {
         val stored = loginStore?.load()
-        val hasPassword = stored?.username != null && stored.password != null
-        // Après une déconnexion volontaire, les identifiants servent seulement à préremplir.
-        val autoReconnect = hasPassword && stored?.autoReconnect == true
+        val hasPassword = stored?.method != LoginMethod.ENT && stored?.username != null && stored.password != null
+        // Après une déconnexion volontaire, les identifiants servent seulement à préremplir. Un compte ENT
+        // avec « Rester connecté » se reconnecte par la session web de l’ENT conservée.
+        val autoReconnect = stored?.autoReconnect == true && (hasPassword || (stored.method == LoginMethod.ENT && entPage.available))
         var token = vault.load() != null
         if (token && vault.needsRelogin()) {
             // Jeton refusé en arrière-plan : il est abandonné au profit d’une reconnexion au premier plan.
@@ -183,17 +224,16 @@ class PronoteConnectionController(
             val form = if (stored == null) it.form else prefilled(it.form, stored)
             if (token || autoReconnect) {
                 it.copy(hasSavedSession = token, hasStoredPassword = hasPassword, access = AccessPhase.CHECKING, busy = true,
-                    title = "Reconnexion à Pronote", message = "Connexion en cours…", form = form)
+                    title = "Reconnexion à Pronote", message = "Connexion en cours…", form = form, savedMethod = stored?.method)
             } else {
-                it.copy(hasSavedSession = false, hasStoredPassword = false, access = AccessPhase.SIGNED_OUT, form = form,
+                it.copy(hasSavedSession = false, hasStoredPassword = false, access = AccessPhase.SIGNED_OUT, form = form, savedMethod = stored?.method,
                     title = "Connecte ton compte Pronote", message = "J-Method importe ton emploi du temps des deux prochaines semaines.")
             }
         }
     }
-
     /** Formulaire prérempli avec tout ce qui est enregistré, mot de passe compris (champ masqué). */
     private fun prefilled(form: LoginForm, stored: SavedLogin) = form.copy(
-        school = stored.school, accountType = stored.accountType,
+        school = stored.school, schoolName = stored.name, accountType = stored.accountType, accountChosen = true,
         username = stored.username.orEmpty(), password = stored.password.orEmpty(),
         passwordFromStore = stored.password != null,
     )
@@ -210,7 +250,7 @@ class PronoteConnectionController(
 
     /** Erreur 25 mémorisée : aucun essai, l’app s’ouvre sur les données locales avec un message clair. */
     private fun showBlocked() {
-        val hasSession = vault.load() != null || state.value.hasStoredPassword
+        val hasSession = vault.load() != null || state.value.hasStoredPassword || storedSilentMethod() == LoginMethod.ENT
         state.update {
             if (it.access == AccessPhase.SIGNED_OUT && !hasSession) {
                 it.copy(busy = false, reconnecting = false, isError = true, formError = PronoteThrottle.BLOCKED_MESSAGE, message = PronoteThrottle.BLOCKED_MESSAGE)
@@ -230,7 +270,37 @@ class PronoteConnectionController(
     // region Formulaire
 
     fun onSchoolChange(value: String) = state.update { it.copy(form = it.form.copy(school = value), formError = null) }
-    fun onAccountTypeChange(value: AccountType) = state.update { it.copy(form = it.form.copy(accountType = value), formError = null) }
+
+    /**
+     * Établissement choisi dans l’annuaire (racine) ou saisi puis vérifié : nom affiché et, si un seul
+     * espace est ouvert, le type de compte correspondant.
+     */
+    fun onSchoolChosen(school: String, name: String, accountType: AccountType? = null) {
+        val stored = loginStore?.load()
+        state.update {
+            val same = it.form.school.trim() == school.trim()
+            val forced = accountType ?: AccountType.entries.firstOrNull {
+                school.substringBefore('?').substringBefore('#').endsWith("/${it.page}", ignoreCase = true)
+            }
+            var form = when {
+                forced != null -> it.form.copy(accountType = forced, accountChosen = true)
+                same -> it.form
+                stored != null && sameSchool(stored.school, school) -> it.form.copy(accountType = stored.accountType, accountChosen = true)
+                else -> it.form.copy(accountChosen = false)
+            }.copy(school = school, schoolName = name)
+            // Un identifiant ou un mot de passe enregistré ne part jamais vers un autre établissement.
+            if (stored != null && !sameSchool(stored.school, school)) form = form.copy(username = "", password = "", passwordFromStore = false)
+            it.copy(form = form, formError = if (same) it.formError else null, entError = null, entReconnect = it.entReconnect && same)
+        }
+    }
+
+    /** Même établissement : même racine Pronote, sinon même saisie (adresse hors annuaire). */
+    private fun sameSchool(saved: String, chosen: String): Boolean {
+        val root = SchoolPicker.rootOf(chosen)
+        return if (root != null) SchoolPicker.rootOf(saved) == root else saved.trim().equals(chosen.trim(), ignoreCase = true)
+    }
+    fun onAccountTypeChange(value: AccountType) =
+        state.update { it.copy(form = it.form.copy(accountType = value, accountChosen = true), formError = null) }
     fun onUsernameChange(value: String) = state.update { it.copy(form = it.form.copy(username = value), formError = null) }
     fun onPasswordChange(value: String) = state.update { it.copy(form = it.form.editPassword(value), formError = null) }
     fun onStayConnectedChange(value: Boolean) = state.update { it.copy(form = it.form.copy(stayConnected = value)) }
@@ -241,12 +311,12 @@ class PronoteConnectionController(
         val secret = form.password
         if (state.value.busy || state.value.browserStarted || login.isEmpty() || secret.isEmpty() || form.school.isBlank()) return
         val target = resolve(form.school, form.accountType) ?: run {
-            state.update { it.copy(formError = "Établissement introuvable. Saisis le code de ton établissement (par exemple abcd1234) ou l’adresse de ta page Pronote.") }
+            state.update { it.copy(formError = SCHOOL_NOT_FOUND) }
             return
         }
         val (url, uri, type) = target
         state.update { it.copy(form = it.form.copy(password = "", passwordFromStore = false, accountType = type), formError = null) }
-        val saved = SavedLogin(form.school.trim(), type, login, secret)
+        val saved = SavedLogin(form.school.trim(), type, login, secret, name = form.schoolName.trim())
         if (direct) {
             openDirect(url, uri, login to secret, silentAttempt = false, login = saved, stayConnected = form.stayConnected)
         } else {
@@ -274,10 +344,12 @@ class PronoteConnectionController(
     private fun open(
         url: String,
         uri: URI,
-        credentials: Pair<String, String>,
+        credentials: Pair<String, String>?,
         silentAttempt: Boolean,
         login: SavedLogin? = null,
         stayConnected: Boolean = false,
+        /** Faux : page nue (`<racine>/<page>`), qui passe par l’ENT ; vrai : formulaire Pronote `?login=true`. */
+        loginPage: Boolean = true,
     ) {
         invalidate()
         silent = silentAttempt
@@ -291,10 +363,10 @@ class PronoteConnectionController(
         injected = false
         pendingCredentials = credentials
         state.update {
-            it.copy(browserStarted = true, showBrowser = false, busy = true, isError = false, formError = null,
+            it.copy(browserStarted = true, showBrowser = false, busy = true, isError = false, formError = null, pageKind = PageKind.OFFICIAL, entError = null,
                 title = if (silent) "Reconnexion à Pronote" else "Connexion à Pronote", message = "Connexion en cours…")
         }
-        page.load(PronotePolicy.directLoginPage(url))
+        page.load(if (loginPage) PronotePolicy.directLoginPage(url) else url)
         startWatchdog(90_000, "Pronote n’a pas répondu à temps. Vérifie l’établissement et ta connexion internet, puis réessaie.", offline = true)
         if (!webMessagesSupported) failure("Mets à jour Android System WebView depuis le Play Store, puis réessaie.")
     }
@@ -315,6 +387,19 @@ class PronoteConnectionController(
             return
         }
         val stored = loginStore?.load()
+        if (stored?.method == LoginMethod.ENT) {
+            // Compte ENT : page mobile masquée avec la session web de l’ENT conservée (une tentative).
+            val target = resolve(stored.school, stored.accountType)
+            if (target == null || !stored.autoReconnect || !entPage.available) {
+                signedOut("Ta connexion à Pronote a expiré. Reconnecte-toi pour continuer.")
+                return
+            }
+            silentUsed = true
+            throttle.recordSilentAttempt(now())
+            state.update { it.copy(reconnecting = true) }
+            startEnt(target.first, target.third, login = null, visible = false, persistent = true)
+            return
+        }
         val username = stored?.username
         val password = stored?.password
         val target = stored?.let { resolve(it.school, it.accountType) }
@@ -519,7 +604,8 @@ class PronoteConnectionController(
             it.copy(browserStarted = false, showBrowser = false, busy = false, isError = true, title = "Connexion impossible",
                 message = text, formError = text,
                 // Le mot de passe enregistré (s’il existe encore) reste prérempli.
-                form = loginStore?.load()?.password.let { stored -> it.form.copy(password = stored.orEmpty(), passwordFromStore = stored != null) })
+                form = loginStore?.load()?.takeIf { stored -> sameSchool(stored.school, it.form.school) }?.password
+                    .let { stored -> it.form.copy(password = stored.orEmpty(), passwordFromStore = stored != null) })
         }
     }
 
@@ -538,10 +624,257 @@ class PronoteConnectionController(
     private fun signedOut(text: String) {
         session = null
         scheduler?.cancel()
+        val stored = loginStore?.load()
         state.update {
             it.copy(browserStarted = false, showBrowser = false, busy = false, reconnecting = false, hasSavedSession = false,
-                account = null, isError = true, access = AccessPhase.SIGNED_OUT, title = "Reconnecte-toi", message = text, formError = text)
+                account = null, isError = true, access = AccessPhase.SIGNED_OUT, title = "Reconnecte-toi", message = text, formError = text,
+                savedMethod = stored?.method, entReconnect = stored?.method == LoginMethod.ENT,
+                form = if (stored != null && it.form.school.isBlank()) prefilled(it.form, stored) else it.form)
         }
+    }
+
+    // endregion
+
+    // region Connexion par l’ENT
+
+    /**
+     * « Se connecter avec l’ENT ou ÉduConnect » (ou « Se reconnecter avec l’ENT ») : page mobile officielle
+     * visible, l’utilisateur se connecte dans les pages de son ENT ; le jeton mobile publié par la page
+     * sert ensuite au login natif par jeton (`ent-login.md`).
+     */
+    fun signInWithEnt() {
+        val current = state.value
+        val form = current.form
+        if (current.busy || current.browserStarted || form.school.isBlank() || !entPage.available || !current.entAvailable) return
+        if (throttle.isBlocked(now())) {
+            showBlocked()
+            return
+        }
+        // ENT : seulement pour une adresse Pronote reconnue (`*.index-education.net`, page d’un espace connu).
+        val target = resolve(form.school, form.accountType)?.takeIf { SchoolDirectory.schoolRoot(it.first) != null } ?: run {
+            state.update { it.copy(formError = SCHOOL_NOT_FOUND) }
+            return
+        }
+        val login = SavedLogin(form.school.trim(), target.third, name = form.schoolName.trim(), method = LoginMethod.ENT, autoReconnect = form.stayConnected)
+        state.update { it.copy(form = it.form.copy(accountType = target.third, password = "", passwordFromStore = false)) }
+        startEnt(target.first, target.third, login, visible = true, persistent = form.stayConnected)
+    }
+
+    /** Recharge la page de l’ENT (bouton « Recharger »). */
+    fun reloadEnt() {
+        if (entActive && !entClaimed) {
+            state.update { it.copy(entError = null) }
+            entPage.reload()
+        }
+    }
+
+    private fun startEnt(webUrl: String, type: AccountType, login: SavedLogin?, visible: Boolean, persistent: Boolean) {
+        invalidate()
+        silent = !visible
+        attemptLogin = login
+        attemptStayConnected = persistent
+        val attempt = generation.incrementAndGet()
+        val uri = URI(webUrl)
+        entActive = true
+        entClaimed = false
+        entRevealed = visible
+        entOrigin = uri.scheme + "://" + uri.authority
+        entRoot = EntRules.rootOf(webUrl)
+        entType = type
+        entPersistent = persistent
+        entNonce = UUID.randomUUID().toString()
+        val window = entPage.separateWindow
+        state.update {
+            if (visible) {
+                it.copy(browserStarted = true, pageKind = PageKind.ENT, showBrowser = !window, busy = window, isError = false,
+                    formError = null, entError = null, title = EntAttempt.TITLE,
+                    message = if (window) ENT_WINDOW else "Utilise les identifiants que tu tapes d’habitude pour ouvrir l’ENT ou ÉduConnect.")
+            } else {
+                it.copy(browserStarted = true, pageKind = PageKind.ENT, showBrowser = false, busy = true, isError = false,
+                    formError = null, entError = null, title = "Reconnexion à Pronote", message = "Connexion en cours…")
+            }
+        }
+        activeJob = scope.launch {
+            // `infoMobileApp.json` relu à chaque tentative : le `jetonCAS` est à usage court.
+            val prepared = try {
+                withContext(io) {
+                    val info = try {
+                        directory?.info(entRoot)
+                    } catch (error: IOException) {
+                        throw error
+                    } catch (_: Exception) {
+                        null
+                    }
+                    info?.casToken to appUuid()
+                }
+            } catch (_: CancellationException) {
+                return@launch
+            } catch (error: Exception) {
+                if (attempt == generation.get()) failure(messageFor(error, CONNECTION_FAILED), offline = error is IOException)
+                return@launch
+            }
+            if (attempt != generation.get()) return@launch
+            entUuid = prepared.second
+            val entAttempt = EntAttempt(
+                url = EntRules.mobilePage(entRoot, type), origin = entOrigin, uuid = entUuid, casToken = prepared.first,
+                nonce = entNonce, script = entScript(), persistent = persistent, visible = visible,
+            )
+            // Délai maximal de la tentative (le script envoie LOGIN_TIMEOUT à 10 minutes).
+            entTimer(attempt, ENT_ATTEMPT_MILLIS + 15_000) { failure(ENT_TIMEOUT) }
+            // Mode silencieux : au bout de 20 s sans jeton, la page devient visible (sur ordinateur,
+            // l’auxiliaire applique lui-même cette règle).
+            if (!visible && !window) entTimer(attempt, 20_000) { revealEnt() }
+            entPage.start(entAttempt) { event -> scope.launch { onEntEvent(attempt, event) } }
+        }
+    }
+
+    /** Événement de la page de l’ENT ; ignoré s’il n’appartient pas à la tentative courante. */
+    private fun onEntEvent(attempt: Int, event: EntEvent) {
+        if (attempt != generation.get() || !entActive || entClaimed) return
+        when (event) {
+            is EntEvent.Raw -> EntBridgeGate.accept(event.raw, EntBridgeGate.Attempt(entNonce, entOrigin), event.sourceOrigin, event.isMainFrame, entPage.currentUrl)
+                ?.takeIf { it !is EntEvent.Raw }?.let { onEntEvent(attempt, it) }
+            is EntEvent.Navigated -> onEntNavigation(attempt, event)
+            EntEvent.Hooked -> {
+                // Mode silencieux : la page Pronote affiche un formulaire si aucun jeton n’arrive dans les 8 s.
+                if (!entRevealed && !entPage.separateWindow) entTimer(attempt, 8_000) { revealEnt() }
+            }
+            EntEvent.Revealed -> if (!entRevealed) {
+                entRevealed = true
+                cancelEntTimers()
+                state.update { it.copy(busy = true, reconnecting = false, title = EntAttempt.TITLE, message = ENT_EXPIRED, isError = false) }
+            }
+            is EntEvent.Token -> {
+                // Réclamation unique du premier jeton : la page est arrêtée et détruite avant le login natif.
+                entClaimed = true
+                cancelEntTimers()
+                entPage.release()
+                connectEnt(attempt, event.login, event.token)
+            }
+            is EntEvent.Failure -> when (event.code) {
+                // Non terminal : la page reste ouverte pour corriger et réessayer.
+                "ENT_LOGIN_FAILED" -> {
+                    state.update { it.copy(entError = ENT_REFUSED) }
+                    revealEnt()
+                }
+                "LOGIN_TIMEOUT" -> failure(ENT_TIMEOUT)
+                "ACCOUNT_NOT_FOUND" -> failure(accountNotFound(entType))
+                "WEBVIEW_UNAVAILABLE", "BAD_CONFIG" -> {
+                    // Moteur web absent : seul le formulaire « J’ai un identifiant Pronote » reste proposé.
+                    state.update { it.copy(entAvailable = false) }
+                    failure(ENT_UNAVAILABLE)
+                }
+                else -> failure(CONNECTION_FAILED)
+            }
+            EntEvent.Cancelled, EntEvent.Gone -> cancel()
+        }
+    }
+
+    /**
+     * Mode silencieux : une page hors de l’origine Pronote (ENT, ÉduConnect) qui reste affichée 2 s sans
+     * nouvelle navigation demande une action de l’utilisateur ; la page devient visible.
+     */
+    private fun onEntNavigation(attempt: Int, event: EntEvent.Navigated) {
+        entOffOrigin?.cancel()
+        entOffOrigin = null
+        if (entRevealed || entPage.separateWindow || !event.finished) return
+        val url = event.url ?: return
+        if (url == entOrigin || url.startsWith("$entOrigin/")) return
+        entOffOrigin = entTimer(attempt, 2_000) { revealEnt() }
+    }
+
+    private fun entTimer(attempt: Int, millis: Long, action: () -> Unit): Job = scope.launch {
+        delay(millis)
+        if (attempt == generation.get() && entActive && !entClaimed) action()
+    }.also { entTimers += it }
+
+    private fun cancelEntTimers() {
+        entTimers.forEach { it.cancel() }
+        entTimers.clear()
+        entOffOrigin = null
+    }
+
+    /** Page silencieuse rendue visible : la session de l’ENT a expiré, l’utilisateur se reconnecte. */
+    private fun revealEnt() {
+        if (entRevealed) return
+        entRevealed = true
+        entOffOrigin?.cancel()
+        entOffOrigin = null
+        state.update {
+            it.copy(showBrowser = !entPage.separateWindow, busy = entPage.separateWindow, reconnecting = false, isError = false,
+                title = EntAttempt.TITLE, message = ENT_EXPIRED)
+        }
+    }
+
+    /** Login natif par jeton avec le jeton publié par la page mobile, puis la synchronisation habituelle. */
+    private fun connectEnt(attempt: Int, login: String, token: String) {
+        val credentials = Credentials(EntRules.tokenLoginUrl(entRoot, entType), login, token, entUuid)
+        val persistent = entPersistent
+        val keepChild = silent
+        state.update {
+            it.copy(showBrowser = false, busy = true, isError = false, entError = null,
+                title = if (silent) "Reconnexion à Pronote" else "Connexion à Pronote", message = "Récupération de ton emploi du temps…")
+        }
+        activeJob = scope.launch {
+            try {
+                val binding = Binding(attempt)
+                val connection = guard.mutex.withLock {
+                    withContext(io) {
+                        if (attempt != generation.get()) throw CancellationException()
+                        // Ordinateur : le jeton n’est enregistré dans le coffre qu’avec « Rester connecté ».
+                        synchronized(guard.vaultLock) { vault.setPersistent(persistent) }
+                        PronoteClient(binding.transport, credentials, binding.save, now).also { it.login(PronoteClient.Mode.TOKEN) }
+                    }
+                }
+                if (attempt != generation.get()) return@launch
+                // Nouveau compte : l’enfant suivi est oublié ; reconnexion silencieuse du même compte : il est gardé.
+                if (!keepChild) synchronized(guard.vaultLock) { if (attempt == generation.get()) vault.saveSelectedChildId(null) }
+                rememberLogin()
+                binding.adopted = true
+                val adopted = Session(connection, binding)
+                session = adopted
+                silent = false
+                entActive = false
+                state.update {
+                    it.copy(browserStarted = false, showBrowser = false, hasSavedSession = true, savedMethod = LoginMethod.ENT,
+                        form = it.form.copy(password = "", passwordFromStore = false))
+                }
+                sync(attempt, adopted)
+            } catch (_: CancellationException) {
+            } catch (error: Exception) {
+                noteThrottle(error)
+                if (attempt != generation.get()) return@launch
+                if (error is PronoteException && error.code == "mfa") {
+                    // `login` enregistre le jeton renouvelé avant de lever `mfa` : il est abandonné.
+                    synchronized(guard.vaultLock) { vault.clear() }
+                    if (!direct) {
+                        entMfaFallback()
+                        return@launch
+                    }
+                }
+                failure(messageFor(error, CONNECTION_FAILED), offline = error is IOException)
+            }
+        }
+    }
+
+    /**
+     * Double authentification après le login par jeton : rien n’est contourné. Le jeton est abandonné et
+     * le flux existant reprend, page officielle visible dès le départ et sans identifiants, sur
+     * `<racine>/<page>` (qui passe par l’ENT) ; la vérification se fait dans la page, puis le QR.
+     */
+    private fun entMfaFallback() {
+        synchronized(guard.vaultLock) { vault.clear() }
+        val login = attemptLogin
+        val stay = attemptStayConnected
+        val webUrl = "$entRoot/${entType.page}"
+        val uri = try {
+            PronotePolicy.validatedUrl(webUrl)
+        } catch (_: Exception) {
+            failure(CONNECTION_FAILED)
+            return
+        }
+        open(webUrl, uri, credentials = null, silentAttempt = false, login = login, stayConnected = stay, loginPage = false)
+        reveal("Vérification de sécurité", ENT_MFA)
     }
 
     // endregion
@@ -581,11 +914,18 @@ class PronoteConnectionController(
 
     private inner class Session(val client: PronoteClient, val binding: Binding)
 
+    /**
+     * Reconnexion d’une session établie : par jeton pour une session mobile (QR, ENT), par mot de passe
+     * pour la connexion directe de l’ordinateur (page web `?login=true`).
+     */
+    private fun reloginMode(credentials: Credentials) =
+        if (credentials.url.substringBefore('?').substringAfterLast('/').startsWith("mobile.")) PronoteClient.Mode.TOKEN else PronoteClient.Mode.PASSWORD
+
     /** Connexion par jeton non interruptible jusqu’à l’enregistrement du jeton renouvelé. */
     private fun loginByToken(binding: Binding, client: PronoteClient) {
         binding.tokenLogin = true
         try {
-            client.login(reloginMode)
+            client.login(reloginMode(client.credentials))
         } finally {
             binding.tokenLogin = false
         }
@@ -640,9 +980,19 @@ class PronoteConnectionController(
         val login = attemptLogin ?: return
         attemptLogin = null
         val store = loginStore ?: return
+        if (login.method == LoginMethod.ENT) {
+            // Compte ENT : aucun mot de passe ; « Rester connecté » permet la reconnexion par la session web de l’ENT.
+            store.save(login.copy(username = null, password = null, autoReconnect = attemptStayConnected))
+            state.update { it.copy(hasStoredPassword = false, savedMethod = LoginMethod.ENT) }
+            return
+        }
         // « Rester connecté » désactivé : le mot de passe enregistré est toujours effacé.
-        if (attemptStayConnected) store.save(login.copy(autoReconnect = true)) else store.save(SavedLogin(login.school, login.accountType))
-        state.update { it.copy(hasStoredPassword = attemptStayConnected) }
+        if (attemptStayConnected) {
+            store.save(login.copy(autoReconnect = true))
+        } else {
+            store.save(SavedLogin(login.school, login.accountType, name = login.name))
+        }
+        state.update { it.copy(hasStoredPassword = attemptStayConnected, savedMethod = LoginMethod.PRONOTE) }
     }
 
     /** Reprise par jeton enregistré (au lancement ou à la demande). */
@@ -719,8 +1069,21 @@ class PronoteConnectionController(
     }
 
     /** Identifiants enregistrés et reconnexion automatique permise (pas de déconnexion volontaire). */
-    private fun canReconnectSilently() =
-        state.value.hasStoredPassword && loginStore?.load()?.let { it.autoReconnect && it.username != null && it.password != null } == true
+    private fun canReconnectSilently() = storedSilentMethod() != null
+
+    /**
+     * Reconnexion silencieuse permise par l’établissement mémorisé : mot de passe Pronote enregistré, ou
+     * compte ENT avec « Rester connecté » sur un appareil qui peut afficher la page de l’ENT.
+     */
+    private fun storedSilentMethod(): LoginMethod? {
+        val stored = loginStore?.load() ?: return null
+        if (!stored.autoReconnect) return null
+        return when {
+            stored.method == LoginMethod.ENT -> LoginMethod.ENT.takeIf { entPage.available && state.value.entAvailable }
+            state.value.hasStoredPassword && stored.username != null && stored.password != null -> LoginMethod.PRONOTE
+            else -> null
+        }
+    }
 
     /**
      * Reconnexion silencieuse automatique non autorisée pour l’instant : l’app s’ouvre hors ligne sur les
@@ -747,7 +1110,7 @@ class PronoteConnectionController(
         when {
             session != null -> refresh()
             vault.load() != null -> restoreSaved()
-            state.value.hasStoredPassword && !state.value.browserStarted -> startSilent()
+            (state.value.hasStoredPassword || storedSilentMethod() == LoginMethod.ENT) && !state.value.browserStarted -> startSilent()
             else -> signedOut("Ta connexion à Pronote a expiré. Reconnecte-toi pour continuer.")
         }
     }
@@ -1005,7 +1368,14 @@ class PronoteConnectionController(
         attemptLogin = null
         silent = false
         claimed = true
-        if (state.value.browserStarted) stopScript()
+        if (state.value.browserStarted && state.value.pageKind == PageKind.OFFICIAL) stopScript()
+        if (entActive) {
+            // Page de l’ENT arrêtée et détruite ; ses messages tardifs sont ignorés (génération).
+            entActive = false
+            entClaimed = true
+            cancelEntTimers()
+            entPage.release()
+        }
     }
 
     /** Annulation par l’utilisateur. */
@@ -1050,9 +1420,11 @@ class PronoteConnectionController(
         scheduler?.cancel()
         page.clearBrowsingData()
         page.release()
+        // Session web de l’ENT (cookies de l’ENT et d’ÉduConnect) effacée avec le reste.
+        entPage.clearSession()
         state.update {
-            it.copy(browserStarted = false, showBrowser = false, account = null, hasSavedSession = false,
-                hasStoredPassword = kept?.password != null, reconnecting = false, isError = false, access = AccessPhase.SIGNED_OUT,
+            it.copy(browserStarted = false, showBrowser = false, account = null, hasSavedSession = false, entError = null,
+                hasStoredPassword = kept?.password != null, savedMethod = kept?.method, reconnecting = false, isError = false, access = AccessPhase.SIGNED_OUT,
                 title = "Tu es déconnecté", formError = null,
                 form = if (kept != null) prefilled(it.form, kept) else it.form.copy(username = "", password = "", passwordFromStore = false),
                 message = "Ton emploi du temps importé a été retiré de $device. Tes cours et tes révisions restent enregistrés.")
@@ -1071,6 +1443,22 @@ class PronoteConnectionController(
         const val DIRECT_MFA = "Ton compte Pronote demande une double authentification (code personnel ou appareil de confiance). " +
             "J-Method sur ordinateur ne la prend pas encore en charge : utilise l’app sur ton téléphone en attendant."
         const val REJECTED = "Pronote a refusé l’identifiant ou le mot de passe. Utilise ceux de Pronote, pas ceux d’ÉduConnect, puis réessaie."
+        const val SCHOOL_NOT_FOUND = "Établissement introuvable. Saisis le code de ton établissement (par exemple abcd1234) ou l’adresse de ta page Pronote."
+        const val CONNECTION_FAILED = "La connexion à Pronote n’a pas abouti. Réessaie dans quelques instants."
+        // Textes de `native/shared/sign-in-help.md` (« Page de l’ENT »).
+        const val ENT_REFUSED = "Pronote a refusé la connexion. Vérifie ton compte ou réessaie."
+        const val ENT_TIMEOUT = "La connexion a pris trop de temps. Réessaie."
+
+        /** Page « Identification impossible » : compte ENT reconnu, mais absent de l’espace choisi. */
+        fun accountNotFound(type: AccountType): String = when (type) {
+            AccountType.STUDENT -> "Ton compte n’a pas été trouvé dans l’espace Élève. Si tu es parent, choisis Parent et réessaie."
+            AccountType.PARENT -> "Ton compte n’a pas été trouvé dans l’espace Parent. Si tu es élève, choisis Élève et réessaie."
+        }
+        const val ENT_EXPIRED = "Ta session ENT a expiré : reconnecte-toi."
+        const val ENT_MFA = "Pronote demande une vérification de sécurité : termine-la dans la page."
+        const val ENT_WINDOW = "Termine la connexion dans la fenêtre « Connexion à l’ENT »."
+        const val ENT_UNAVAILABLE = "La connexion par l’ENT n’est pas disponible sur cet appareil. Utilise ton identifiant Pronote."
+        const val ENT_ATTEMPT_MILLIS = 600_000L
         val FOREGROUND_SYNC_AFTER: Duration = Duration.ofHours(6)
     }
 }

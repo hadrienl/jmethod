@@ -1,0 +1,5 @@
+# Auxiliaires de connexion ENT, construits à partir de apps/desktop-helpers (CI ou à la main).
+/macos/*
+!/macos/.gitkeep
+/windows/*
+!/windows/.gitkeep

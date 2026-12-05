@@ -17,6 +17,8 @@ struct RootView: View {
             Theme.background.ignoresSafeArea()
             // La page officielle reste dans la hiérarchie, avec une taille réelle, même masquée.
             OfficialPageLayer(pronote: pronote)
+            // Page de l'ENT : feuille « Connexion à l'ENT », ou masquée (taille réelle) en reconnexion silencieuse.
+            if pronote.entActive { EntPageLayer(pronote: pronote) }
             content
             CelebrationLayer(celebration: app.celebration, confetti: app.confetti)
             ToastLayer(app: app)
@@ -348,6 +350,65 @@ private struct OfficialPageLayer: View {
         .accessibilityAddTraits(shown ? .isModal : [])
         .zIndex(shown ? 10 : -1)
         .animation(.easeOut(duration: 0.2), value: shown)
+    }
+}
+
+/// Page mobile officielle de la connexion par l'ENT (`ent-login.md`, « Modes d'affichage »). En mode silencieux,
+/// elle reste dans la hiérarchie avec une taille réelle, invisible, jusqu'au jeton ou à sa révélation.
+private struct EntPageLayer: View {
+    let pronote: PronoteSession
+
+    private var shown: Bool { pronote.entActive && pronote.entVisible }
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            Color.black.opacity(shown ? 0.35 : 0).ignoresSafeArea()
+            VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack(spacing: 12) {
+                        Text("Connexion à l’ENT").font(.headline).accessibilityAddTraits(.isHeader)
+                        Spacer()
+                        Button("Recharger") { pronote.entFlow?.reload() }
+                            .font(.body.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .disabled(pronote.entFlow?.webView == nil)
+                        Button("Annuler") { pronote.cancel() }
+                            .font(.body.weight(.semibold))
+                            .frame(minHeight: 44)
+                    }
+                    if let message = pronote.entMessage {
+                        Label(message, systemImage: "exclamationmark.circle")
+                            .font(.footnote)
+                            .foregroundStyle(Theme.text)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.vertical, 12)
+                .background(Theme.surface)
+                Divider()
+                if let webView = pronote.entFlow?.webView {
+                    EntWebView(webView: webView).id(ObjectIdentifier(webView))
+                } else {
+                    ProgressView()
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .accessibilityLabel("Chargement de la page de l’ENT")
+                }
+            }
+            .background(Theme.surface)
+            .clipShape(UnevenRoundedRectangle(topLeadingRadius: 20, topTrailingRadius: 20, style: .continuous))
+            .padding(.top, 44)
+            .ignoresSafeArea(edges: .bottom)
+        }
+        .opacity(shown ? 1 : 0.001)
+        .allowsHitTesting(shown)
+        .accessibilityHidden(!shown)
+        .accessibilityAddTraits(shown ? .isModal : [])
+        .zIndex(shown ? 11 : -1)
+        .animation(.easeOut(duration: 0.2), value: shown)
+        .onChange(of: pronote.entMessage) { _, message in
+            if let message, shown { AccessibilityNotification.Announcement(message).post() }
+        }
     }
 }
 

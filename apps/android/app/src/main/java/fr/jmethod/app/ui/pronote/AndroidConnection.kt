@@ -5,18 +5,23 @@ import fr.jmethod.app.JMethodApplication
 import fr.jmethod.app.pronote.NativeTransport
 import fr.jmethod.app.pronote.PronoteConnectionController
 import fr.jmethod.app.pronote.QrImageDecoder
+import fr.jmethod.app.pronote.SchoolDirectoryClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import java.time.Instant
 
 /**
- * Contrôleur de connexion Android : page officielle masquée (WebView), QR et protocole mobile.
+ * Contrôleur de connexion Android : page officielle masquée (WebView), QR et protocole mobile ;
+ * page mobile de l’ENT (WebView distincte) et annuaire des établissements.
  * Créé par le `PronoteViewModel`, il survit aux recréations d’activité avec sa WebView.
  */
 fun androidConnection(application: JMethodApplication, scope: CoroutineScope): PronoteConnection {
     val container = application.container
     val page = WebViewOfficialPage(application)
+    val entPage = WebViewEntPage(application)
+    val directory = SchoolDirectoryClient()
     val script by lazy { application.assets.open("PronoteAutomation.js").bufferedReader().use { it.readText() } }
+    val entScript by lazy { application.assets.open("PronoteEntHook.js").bufferedReader().use { it.readText() } }
     val controller = PronoteConnectionController(
         scope = scope,
         io = Dispatchers.IO,
@@ -38,6 +43,9 @@ fun androidConnection(application: JMethodApplication, scope: CoroutineScope): P
         webMessagesSupported = WebViewFeature.isFeatureSupported(WebViewFeature.WEB_MESSAGE_LISTENER),
         throttle = container.throttle,
         appUuid = application.appIdentity::uuid,
+        entPage = entPage,
+        entScript = { entScript },
+        directory = directory,
     )
     page.listener = object : OfficialPageListener {
         override fun onPageStarted() = controller.onPageStarted()
@@ -46,8 +54,9 @@ fun androidConnection(application: JMethodApplication, scope: CoroutineScope): P
             controller.onBridgeMessage(raw, sourceOrigin, isMainFrame)
         override fun onRendererGone() = controller.cancel()
     }
-    return PronoteConnection(controller, page) {
+    return PronoteConnection(controller, page, entPage, directory) {
         page.listener = null
         page.release()
+        entPage.release()
     }
 }

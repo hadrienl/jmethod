@@ -23,6 +23,9 @@ targets:
         buildPhase: resources
       - path: ../../native/shared/PronoteAutomation.js
         buildPhase: resources
+      # Connexion par l'ENT (page mobile officielle) : script partagé avec Android et l'ordinateur.
+      - path: ../../native/shared/PronoteEntHook.js
+        buildPhase: resources
     info:
       path: JMethod/Info.plist
       properties:
@@ -37,6 +40,9 @@ targets:
         # Thème clair assumé (couleurs du web et d'Android) : clavier, alertes, menus et sélecteurs restent clairs.
         UIUserInterfaceStyle: Light
         ITSAppUsesNonExemptEncryption: false
+        # « Autour de moi » : position approximative, demandée à l'usage, lue une fois et jamais gardée.
+        NSLocationWhenInUseUsageDescription: J-Method utilise ta position approximative pour trouver les établissements proches. Elle n'est pas gardée.
+        NSLocationDefaultAccuracyReduced: true
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [fr.jmethod.app.refresh]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
@@ -75,6 +81,8 @@ targets:
       - path: ../../native/shared/domain/constants.json
         buildPhase: resources
       - path: ../../native/shared/notebook-course-vectors.json
+        buildPhase: resources
+      - path: ../../native/shared/school-directory-vectors.json
         buildPhase: resources
       # Documents synthétiques (dossier copié tel quel dans le bundle de test, sous « documents »).
       - path: ../../native/shared/documents
