@@ -141,4 +141,4 @@ jobs:
           gh release create "$GITHUB_REF_NAME" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "J-Method ordinateur ${GITHUB_REF_NAME#desktop-v}" \
-            --notes "Installeurs non signés : MSI pour Windows, DMG pour macOS (Apple Silicon) quand une machine macOS était disponible. Voir apps/android/README.md pour l’installation."
+            --notes "Installeurs non signés : MSI pour Windows, DMG pour macOS (Apple Silicon) quand une machine macOS était disponible. MSIX à soumettre au Microsoft Store depuis l’Espace partenaires. Voir apps/android/README.md pour l’installation."
