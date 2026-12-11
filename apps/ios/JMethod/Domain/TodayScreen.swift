@@ -44,6 +44,8 @@ struct TodayScreen: Equatable {
 
     var programme: EveningProgramme
     var headerDate: String
+    var timetableTitle: String
+    var timetableEmptyMessage: String
     var tomorrowDate: String
     var pendingCountToday: Int
     var overdueCount: Int
@@ -67,7 +69,11 @@ struct TodayScreen: Equatable {
         let subjectMap = Dictionary(subjects.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
 
         headerDate = SchoolDay.longLabel(today)
-        tomorrowDate = SchoolDay.longLabel(programme.preparationDate)
+        let timetableDate = Self.nextClassDate(today: today, events: pronoteEvents)
+        let isTomorrow = timetableDate == SchoolDay.adding(1, to: today)
+        timetableTitle = isTomorrow ? "Ta journée de cours de demain" : "Ta journée de cours du prochain jour de classe"
+        timetableEmptyMessage = isTomorrow ? "Aucun cours importé pour demain" : "Aucun cours importé pour le prochain jour de classe"
+        tomorrowDate = SchoolDay.longLabel(timetableDate)
         pendingCountToday = programme.pendingCount
         overdueCount = programme.overdue.count
         badgeCount = pendingCountToday + overdueCount
@@ -112,7 +118,7 @@ struct TodayScreen: Equatable {
             return Group(subject: subject, countLabel: "\(rows.count) séance\(rows.count > 1 ? "s" : "") au programme", rows: rows)
         }
 
-        tomorrowEvents = pronoteEvents.filter { $0.date == programme.preparationDate }.map { event in
+        tomorrowEvents = pronoteEvents.filter { $0.date == timetableDate }.map { event in
             TomorrowEvent(
                 event: event,
                 timeRange: "\(event.startTime) – \(event.endTime)",
@@ -123,6 +129,19 @@ struct TodayScreen: Equatable {
                 canAddCourse: !event.isCancelled
             )
         }
+    }
+
+    /// Les cours réels priment sur les jours de semaine (vacances, samedi travaillé).
+    /// Sans créneau futur connu, on affiche le prochain jour ouvré avec un état vide.
+    static func nextClassDate(today: String, events: [PronoteEvent]) -> String {
+        if let date = events.filter({ !$0.isCancelled && $0.date > today && SchoolDay.isValid($0.date) }).map(\.date).min() {
+            return date
+        }
+        var date = SchoolDay.adding(1, to: today)!
+        while let display = SchoolDay.displayDate(date), [1, 7].contains(SchoolDay.parisCalendar.component(.weekday, from: display)) {
+            date = SchoolDay.adding(1, to: date)!
+        }
+        return date
     }
 }
 

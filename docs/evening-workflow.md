@@ -7,3 +7,8 @@ Les Jn conservent leurs libellés et leurs dates cibles dans le planning. Leur a
 Les compteurs de navigation, la progression et le feu d’artifice utilisent le même programme du soir. La date est rafraîchie lorsque la page reste ouverte au changement de jour. Le flux de démonstration nouvellement chargé contient les cours du lendemain.
 
 Vérifications : sélection des séances et retards, validation datée du jour réel, espacement J0/J1, rattrapage et changements de mois, d’année et d’heure été/hiver. Un scénario Chrome isolé à 390 px valide aussi le filtrage du calendrier Pronote, la progression et le passage au soir suivant. Compilation TypeScript/Vite vérifiée avec `/jmethod/`.
+
+
+### Emploi du temps sur l’accueil
+
+La section de cours affiche le premier jour strictement après aujourd’hui contenant au moins un créneau Pronote non annulé. Tous les créneaux de cette date restent affichés, y compris ceux annulés. Le titre est « Ta journée de cours de demain » si ce jour est demain, sinon « Ta journée de cours du prochain jour de classe ». Sans cours futur importé, la date de repli est le prochain jour du lundi au vendredi ; l’état vide invite à synchroniser Pronote. Cette sélection concerne l’emploi du temps ; la référence du programme de révision reste le lendemain calendaire.

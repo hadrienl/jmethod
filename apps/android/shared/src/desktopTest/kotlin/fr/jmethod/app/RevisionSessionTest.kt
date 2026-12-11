@@ -28,6 +28,28 @@ import java.time.LocalDate
 
 /** Réviser sans quitter Aujourd’hui (`notebook-to-course.md`, section 8). Données synthétiques. */
 class RevisionSessionTest {
+    @Test
+    fun timetableUsesNextClassDay() {
+        fun event(date: String, cancelled: Boolean = false) = PronoteEvent(
+            id = "$date-$cancelled", subjectName = "Maths", date = date,
+            startTime = "08:00", endTime = "09:00", isCancelled = cancelled,
+        )
+        val monday = event("2026-11-23")
+        for (today in listOf("2026-11-20", "2026-11-21", "2026-11-22")) {
+            val model = TodayModel.build(today, emptyList(), emptyList(), emptyList(), listOf(monday, event("2026-11-21", true), event(today)))
+            assertEquals("lundi 23 novembre", model.tomorrowDate)
+            assertEquals(listOf(monday.id), model.tomorrowEvents.map { it.id })
+            assertEquals(if (today == "2026-11-22") "Ta journée de cours de demain"
+                else "Ta journée de cours du prochain jour de classe", model.timetableTitle)
+            assertEquals("2026-11-23", TodayModel.nextClassDate(today, emptyList()))
+        }
+        assertEquals("2026-11-24", TodayModel.nextClassDate("2026-11-22", listOf(event("2026-11-24"), event("2026-11-23", true))))
+        assertEquals("2026-11-21", TodayModel.nextClassDate("2026-11-20", listOf(event("2026-11-21"), monday)))
+        assertEquals("2027-01-04", TodayModel.nextClassDate("2026-12-31", listOf(event("2027-01-04"))))
+        assertEquals("2026-11-23", TodayModel.nextClassDate("2026-11-20", listOf(event("2026-11-19"))))
+        assertEquals("2026-11-20", TodayModel.nextClassDate("2026-11-19", emptyList()))
+    }
+
     private val today = "2026-11-18"
     private val tomorrow = "2026-11-19"
     private val evening = Instant.parse("2026-11-18T19:00:00Z")

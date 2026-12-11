@@ -24,6 +24,8 @@ data class TodayModel(
     val preparationDate: String,
     val headerDate: String,
     val tomorrowDate: String,
+    val timetableTitle: String,
+    val timetableEmptyMessage: String,
     val pendingCountToday: Int,
     val overdueCount: Int,
     val badgeCount: Int,
@@ -84,6 +86,15 @@ data class TodayModel(
 
         fun formatDay(date: String): String = LocalDate.parse(date).format(dayFormat).lowercase(Locale.FRENCH)
 
+        /** Les cours Pronote priment ; sans date future connue, prochain jour du lundi au vendredi. */
+        fun nextClassDate(today: String, events: List<PronoteEvent>): String {
+            events.asSequence().filter { !it.isCancelled && it.date > today }
+                .mapNotNull { runCatching { LocalDate.parse(it.date) }.getOrNull() }.minOrNull()?.let { return it.toString() }
+            var date = LocalDate.parse(today).plusDays(1)
+            while (date.dayOfWeek.value >= 6) date = date.plusDays(1)
+            return date.toString()
+        }
+
         private fun plural(count: Int) = if (count > 1) "s" else ""
 
         fun build(
@@ -127,13 +138,17 @@ data class TodayModel(
                 )
             }
 
+            val timetableDate = nextClassDate(today, pronoteEvents)
+            val isTomorrow = timetableDate == LocalDate.parse(today).plusDays(1).toString()
             val overdueCount = programme.overdue.size
             val pendingCountToday = programme.due.size - overdueCount
             return TodayModel(
                 today = today,
                 preparationDate = programme.preparationDate,
                 headerDate = formatDay(today),
-                tomorrowDate = formatDay(programme.preparationDate),
+                tomorrowDate = formatDay(timetableDate),
+                timetableTitle = if (isTomorrow) "Ta journée de cours de demain" else "Ta journée de cours du prochain jour de classe",
+                timetableEmptyMessage = if (isTomorrow) "Aucun cours importé pour demain." else "Aucun cours importé pour le prochain jour de classe.",
                 pendingCountToday = pendingCountToday,
                 overdueCount = overdueCount,
                 badgeCount = pendingCountToday + overdueCount,
@@ -164,7 +179,7 @@ data class TodayModel(
                 },
                 emptyProgramme = programme.visible.isEmpty(),
                 groups = groups,
-                tomorrowEvents = pronoteEvents.filter { it.date == programme.preparationDate }.map { event ->
+                tomorrowEvents = pronoteEvents.filter { it.date == timetableDate }.map { event ->
                     TomorrowEvent(
                         id = event.id,
                         timeRange = "${event.startTime} – ${event.endTime}",

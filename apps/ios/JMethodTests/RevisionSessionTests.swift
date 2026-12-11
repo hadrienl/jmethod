@@ -4,6 +4,28 @@ import XCTest
 /// Réviser sans quitter Aujourd'hui (`native/shared/notebook-to-course.md` §8) : enchaînement, fiche, documents proches.
 @MainActor
 final class RevisionSessionTests: XCTestCase {
+    func testTimetableUsesNextClassDay() {
+        func event(_ date: String, cancelled: Bool = false) -> PronoteEvent {
+            PronoteEvent(id: "\(date)-\(cancelled)", subjectName: "Maths", date: date,
+                         startTime: "08:00", endTime: "09:00", isCancelled: cancelled)
+        }
+        let monday = event("2026-11-23")
+        for today in ["2026-11-20", "2026-11-21", "2026-11-22"] {
+            let screen = TodayScreen(today: today, courses: [], revisions: [], subjects: [],
+                                     pronoteEvents: [monday, event("2026-11-21", cancelled: true), event(today)])
+            XCTAssertEqual(screen.tomorrowDate, "lundi 23 novembre")
+            XCTAssertEqual(screen.tomorrowEvents.map(\.id), [monday.id])
+            XCTAssertEqual(screen.timetableTitle, today == "2026-11-22" ? "Ta journée de cours de demain"
+                           : "Ta journée de cours du prochain jour de classe")
+            XCTAssertEqual(TodayScreen.nextClassDate(today: today, events: []), "2026-11-23")
+        }
+        XCTAssertEqual(TodayScreen.nextClassDate(today: "2026-11-22", events: [event("2026-11-24"), event("2026-11-23", cancelled: true)]), "2026-11-24")
+        XCTAssertEqual(TodayScreen.nextClassDate(today: "2026-11-20", events: [event("2026-11-21"), monday]), "2026-11-21")
+        XCTAssertEqual(TodayScreen.nextClassDate(today: "2026-12-31", events: [event("2027-01-04")]), "2027-01-04")
+        XCTAssertEqual(TodayScreen.nextClassDate(today: "2026-11-20", events: [event("2026-11-19")]), "2026-11-23")
+        XCTAssertEqual(TodayScreen.nextClassDate(today: "2026-11-19", events: []), "2026-11-20")
+    }
+
     private let today = "2026-11-18"
 
     private func notebookCourse(_ id: String, date: String, subject: String = "maths", label: String = "MATHEMATIQUES",

@@ -393,9 +393,9 @@ private struct TomorrowSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s) {
-            SectionHeader(title: "Ta journée de cours de demain", subtitle: "\(screen.tomorrowDate.capitalizedFirst) · Depuis Pronote")
+            SectionHeader(title: screen.timetableTitle, subtitle: "\(screen.tomorrowDate.capitalizedFirst) · Depuis Pronote")
             if screen.tomorrowEvents.isEmpty {
-                EmptyState(systemImage: "calendar", title: "Aucun cours importé pour demain",
+                EmptyState(systemImage: "calendar", title: screen.timetableEmptyMessage,
                            message: "Les créneaux de ton emploi du temps Pronote s’affichent ici.")
             } else {
                 VStack(spacing: 0) {

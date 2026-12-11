@@ -445,14 +445,14 @@ private fun TomorrowClasses(model: TodayModel, onViewCourse: (String) -> Unit, o
                 }
                 Spacer(Modifier.width(JSpacing.m))
                 Column {
-                    Text("Ta journée de cours de demain", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(model.timetableTitle, style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
                     Text("${model.tomorrowDate} · Depuis Pronote", style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600)
                 }
             }
             Spacer(Modifier.height(JSpacing.s))
             if (model.tomorrowEvents.isEmpty()) {
                 Text(
-                    "Aucun cours importé pour demain.",
+                    model.timetableEmptyMessage,
                     style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600,
                     modifier = Modifier.padding(horizontal = JSpacing.l, vertical = JSpacing.s),
                 )
