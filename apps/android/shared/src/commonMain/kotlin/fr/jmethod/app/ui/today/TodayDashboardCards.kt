@@ -1,6 +1,23 @@
 package fr.jmethod.app.ui.today
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -59,24 +76,7 @@ internal fun TodayDashboardCards(document: AppDocument, today: String) {
                     modifier = Modifier.fillMaxWidth(), color = JColors.Violet700)
             }
         }
-        if (summary.subjects.isNotEmpty()) SurfaceCard {
-            Column(Modifier.padding(22.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text("Un regard par matière", style = MaterialTheme.typography.titleMedium)
-                Text("Rappel moyen de tes bilans sur cette période", color = JColors.Slate600, style = MaterialTheme.typography.bodySmall)
-                summary.subjects.forEach { row ->
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SubjectArtwork(row.subject, Modifier.size(44.dp))
-                        Column(Modifier.weight(1f)) {
-                            Text(row.subject.name, fontWeight = FontWeight.SemiBold)
-                            Text("${row.completed} séance${if (row.completed > 1) "s" else ""} terminée${if (row.completed > 1) "s" else ""}", style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
-                            LinearProgressIndicator(progress = { (row.average ?: 0) / 100f }, color = subjectColor(row.subject.color),
-                                trackColor = subjectColor(row.subject.color).copy(alpha = .1f), modifier = Modifier.fillMaxWidth().padding(top = 6.dp))
-                        }
-                        Text(row.average?.let { "$it %" } ?: "—", fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-        }
+        if (summary.subjects.isNotEmpty()) SubjectsCard(summary.subjects, days, document.schoolGrades?.period)
     }
     if (notes) NotesDialog(document.schoolGrades) { notes = false }
 }
@@ -163,4 +163,105 @@ private fun NotesDialog(grades: SchoolGrades?, dismiss: () -> Unit) {
             }
         }
     })
+}
+
+private enum class SubjectsTab(val label: String) { NOTES("Notes"), REVISIONS("Révisions") }
+
+/** « Un regard par matière » : un onglet pour les moyennes Pronote, un pour les bilans de révision. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun SubjectsCard(rows: List<TodayDashboard.Row>, days: Int, period: String?) {
+    var tab by rememberSaveable { mutableStateOf(SubjectsTab.NOTES) }
+    SurfaceCard {
+        Column(
+            Modifier.drawBehind { drawRect(Brush.radialGradient(listOf(Color(0xFFEFE6FC), Color.Transparent), center = Offset(size.width, 0f), radius = size.width * .55f)) }
+                .padding(22.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            FlowRow(horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(end = 12.dp)) {
+                    Text("Un regard par matière", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+                    Text(
+                        if (tab == SubjectsTab.NOTES) "Ta moyenne Pronote par matière" + (period?.let { ", $it" } ?: "")
+                        else "Ce que tu retiens de tes J, sur les $days derniers jours",
+                        color = JColors.Slate600, style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+                GlassTabs(SubjectsTab.entries, tab, { it.label }) { tab = it }
+            }
+            rows.forEach { row ->
+                val color = subjectColor(row.subject.color)
+                val notes = tab == SubjectsTab.NOTES
+                val fraction = if (notes) ((row.grade ?: 0.0) / 20).toFloat() else (row.average ?: 0) / 100f
+                val value = if (notes) row.grade?.let { String.format(Locale.FRANCE, "%.1f", it) } else row.average?.let { "$it %" }
+                val unit = if (notes) (if (row.grade == null) "pas de note" else "/20")
+                    else if (row.average != null) "retenu" else if (row.completed > 0) "J0 seulement" else "pas de bilan"
+                val plural = if (row.completed > 1) "s" else ""
+                Row(
+                    verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    modifier = Modifier.semantics(mergeDescendants = true) {},
+                ) {
+                    SubjectArtwork(row.subject, Modifier.size(44.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(row.subject.name, fontWeight = FontWeight.SemiBold)
+                        Text(if (notes) "Pronote" else "${row.completed} séance$plural terminée$plural",
+                            style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+                        val animated by animateFloatAsState(fraction.coerceIn(0f, 1f), tween(450), label = "barre")
+                        Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(9.dp).clip(RoundedCornerShape(5.dp)).background(color.copy(alpha = .14f))) {
+                            if (animated > 0f) Box(Modifier.fillMaxHeight().fillMaxWidth(animated).clip(RoundedCornerShape(5.dp)).background(color))
+                        }
+                    }
+                    Column(horizontalAlignment = Alignment.End, modifier = Modifier.widthIn(min = 64.dp)) {
+                        Text(value ?: "—", fontWeight = FontWeight.Bold, color = if (value == null) JColors.Slate600 else Color.Unspecified)
+                        Text(unit, style = MaterialTheme.typography.labelSmall, color = JColors.Slate600)
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Onglets en pilule façon « verre » : fond translucide, reflet clair, bulle blanche qui glisse. */
+@Composable
+private fun <T> GlassTabs(items: List<T>, selected: T, label: (T) -> String, onSelect: (T) -> Unit) {
+    val bounds = remember { mutableStateMapOf<Int, Pair<Float, Float>>() }
+    val index = items.indexOf(selected)
+    val target = bounds[index]
+    val left by animateFloatAsState(target?.first ?: 0f, spring(dampingRatio = .72f, stiffness = 500f), label = "gauche")
+    val width by animateFloatAsState(target?.second ?: 0f, spring(dampingRatio = .72f, stiffness = 500f), label = "largeur")
+    val pill = RoundedCornerShape(percent = 50)
+    Box(
+        Modifier.shadow(10.dp, pill, ambientColor = Color(0x2234234A), spotColor = Color(0x2234234A))
+            .clip(pill)
+            .background(Brush.verticalGradient(listOf(Color.White.copy(alpha = .75f), Color(0xFFF0EAFA).copy(alpha = .8f))))
+            .border(1.dp, Color.White.copy(alpha = .8f), pill)
+            .padding(4.dp)
+            .selectableGroup(),
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = Modifier.drawBehind {
+                if (target == null) return@drawBehind
+                val radius = CornerRadius(size.height / 2)
+                // Ombre douce violette, puis bulle blanche et reflet en haut.
+                drawRoundRect(Color(0x1F7542CF), Offset(left, 2.dp.toPx()), Size(width, size.height), radius)
+                drawRoundRect(Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = .82f))), Offset(left, 0f), Size(width, size.height), radius)
+                drawRoundRect(Color.White, Offset(left, 0f), Size(width, size.height), radius, style = Stroke(1.dp.toPx()))
+                drawRoundRect(Brush.verticalGradient(listOf(Color.White, Color.White.copy(alpha = 0f)), endY = size.height * .5f),
+                    Offset(left + width * .12f, 1.dp.toPx()), Size(width * .76f, size.height * .45f), radius)
+            },
+        ) {
+            items.forEachIndexed { i, item ->
+                val on = i == index
+                Text(
+                    label(item), fontWeight = FontWeight.SemiBold, style = MaterialTheme.typography.labelLarge,
+                    color = if (on) Color(0xFF3F2A5C) else Color(0xFF7D7090),
+                    modifier = Modifier.onPlaced { bounds[i] = it.positionInParent().x to it.size.width.toFloat() }
+                        .clip(pill)
+                        .selectable(selected = on, role = Role.Tab, onClick = { onSelect(item) })
+                        .heightIn(min = 36.dp).padding(horizontal = 18.dp, vertical = 9.dp),
+                )
+            }
+        }
+    }
 }

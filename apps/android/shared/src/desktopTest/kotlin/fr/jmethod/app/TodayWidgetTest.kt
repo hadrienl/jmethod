@@ -43,4 +43,20 @@ class TodayWidgetTest {
         assertEquals(visit, AppDocumentCodec.decodeExport(text)?.todayWidgetVisit)
         assertEquals(visit, AppDocumentCodec.decode(AppDocumentCodec.encode(document)).todayWidgetVisit)
     }
+
+    @Test fun courseProgressCountsStepsNotDays() {
+        val days = listOf(0, 1, 3, 7, 15, 30, 50, 100)
+        fun course(done: Int, id: String = "c1") = days.mapIndexed { i, d ->
+            Revision("$id-$i", id, i, "J$d", "2026-12-01", status = if (i < done) RevisionStatus.COMPLETED else RevisionStatus.PENDING, phase = Phase.ENCODAGE)
+        }
+        assertEquals(0, TodayWidgetState.courseProgress(course(0)[0], course(0)))
+        val atJ7 = course(3) + course(5, "other")
+        assertEquals(43, TodayWidgetState.courseProgress(atJ7[3], atJ7))
+        val last = course(7)
+        assertEquals(100, TodayWidgetState.courseProgress(last[7], last))
+        val emergency = Revision("e", "c1", 2, "J3* (Rattrapage)", "2026-12-02", status = RevisionStatus.PENDING, phase = Phase.ENCODAGE, isEmergencySession = true)
+        assertEquals(43, TodayWidgetState.courseProgress(emergency, atJ7 + emergency))
+        val single = listOf(Revision("s", "c9", 0, "J0", "2026-12-01", status = RevisionStatus.PENDING, phase = Phase.ENCODAGE))
+        assertEquals(0, TodayWidgetState.courseProgress(single[0], single))
+    }
 }

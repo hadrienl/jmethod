@@ -26,24 +26,7 @@ struct TodayDashboardCards: View {
                     .font(.subheadline).foregroundStyle(Theme.textSecondary)
                 ProgressView(value: Double(stats.completed), total: Double(max(1, stats.planned))).tint(Theme.violet)
             }.frame(maxWidth: .infinity, alignment: .leading).surface()
-            if !stats.subjects.isEmpty {
-                VStack(alignment: .leading, spacing: Spacing.m) {
-                    Text("Un regard par matière").font(.headline)
-                    Text("Rappel moyen de tes bilans sur cette période").font(.footnote).foregroundStyle(Theme.textSecondary)
-                    ForEach(stats.subjects) { row in
-                        HStack(spacing: Spacing.m) {
-                            SubjectArtwork(subject: row.subject).frame(width: 44, height: 50)
-                            VStack(alignment: .leading, spacing: Spacing.xs) {
-                                Text(row.subject.name).font(.subheadline.weight(.semibold))
-                                Text("\(row.completed) séance\(row.completed > 1 ? "s" : "") terminée\(row.completed > 1 ? "s" : "")").font(.footnote).foregroundStyle(Theme.textSecondary)
-                                ProgressView(value: Double(row.average ?? 0), total: 100).tint(Color(hex: row.subject.color))
-                            }
-                            Spacer(minLength: 0)
-                            Text(row.average.map { "\($0) %" } ?? "—").font(.headline)
-                        }
-                    }
-                }.surface()
-            }
+            if !stats.subjects.isEmpty { SubjectsCard(rows: stats.subjects, days: days, period: document.schoolGrades?.period) }
         }
         .sheet(isPresented: $notes) { SchoolNotesSheet(grades: document.schoolGrades) }
     }
@@ -62,6 +45,120 @@ struct TodayDashboardCards: View {
         }.frame(maxWidth: .infinity, alignment: .leading).surface()
     }
     static func decimal(_ value: Double) -> String { String(format: "%.2f", locale: Locale(identifier: "fr_FR"), value) }
+}
+
+/// « Un regard par matière » : un onglet pour les moyennes Pronote, un pour les bilans de révision.
+private struct SubjectsCard: View {
+    enum Tab: String, CaseIterable, Identifiable { case notes = "Notes", revisions = "Révisions"; var id: String { rawValue } }
+    let rows: [TodayDashboard.Row]
+    let days: Int
+    let period: String?
+    @State private var tab: Tab = .notes
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.m) {
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .top) { header; Spacer(minLength: Spacing.s); GlassTabs(selection: $tab) }
+                VStack(alignment: .leading, spacing: Spacing.s) { header; GlassTabs(selection: $tab) }
+            }
+            ForEach(rows) { row in line(row) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(alignment: .topTrailing) {
+            RadialGradient(colors: [Color(hex: "#EFE6FC"), .clear], center: .topTrailing, startRadius: 0, endRadius: 260).allowsHitTesting(false)
+        }
+        .surface()
+    }
+
+    private var header: some View {
+        VStack(alignment: .leading, spacing: Spacing.xs) {
+            Text("Un regard par matière").font(.headline).accessibilityAddTraits(.isHeader)
+            Text(tab == .notes ? "Ta moyenne Pronote par matière" + (period.map { ", \($0)" } ?? "") : "Ce que tu retiens de tes J, sur les \(days) derniers jours")
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
+        }
+    }
+
+    private func line(_ row: TodayDashboard.Row) -> some View {
+        let notes = tab == .notes
+        let fraction = notes ? (row.grade ?? 0) / 20 : Double(row.average ?? 0) / 100
+        let value = notes ? row.grade.map { String(format: "%.1f", locale: Locale(identifier: "fr_FR"), $0) } : row.average.map { "\($0) %" }
+        let unit = notes ? (row.grade == nil ? "pas de note" : "/20") : (row.average != nil ? "retenu" : row.completed > 0 ? "J0 seulement" : "pas de bilan")
+        let plural = row.completed > 1 ? "s" : ""
+        let color = Color(hex: row.subject.color)
+        return HStack(spacing: Spacing.m) {
+            SubjectArtwork(subject: row.subject).frame(width: 44, height: 50)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(row.subject.name).font(.subheadline.weight(.semibold))
+                Text(notes ? "Pronote" : "\(row.completed) séance\(plural) terminée\(plural)").font(.footnote).foregroundStyle(Theme.textSecondary)
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(color.opacity(0.14))
+                        Capsule().fill(color).frame(width: proxy.size.width * min(max(fraction, 0), 1))
+                    }
+                }
+                .frame(height: 9).padding(.top, 5)
+                .animation(.easeOut(duration: 0.45), value: fraction)
+            }
+            VStack(alignment: .trailing, spacing: 2) {
+                Text(value ?? "—").font(.headline).foregroundStyle(value == nil ? Theme.textSecondary : Theme.text)
+                Text(unit).font(.caption2).foregroundStyle(Theme.textSecondary)
+            }.frame(minWidth: 64, alignment: .trailing)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(row.subject.name)
+        .accessibilityValue(value.map { notes ? "\($0) sur 20" : "\($0) retenu" } ?? unit)
+    }
+}
+
+/// Onglets en pilule : vrai verre « Liquid Glass » sur iOS 26, imitation translucide avant.
+private struct GlassTabs: View {
+    @Binding var selection: SubjectsCard.Tab
+    @Namespace private var bubble
+
+    var body: some View {
+        HStack(spacing: 2) {
+            ForEach(SubjectsCard.Tab.allCases) { tab in
+                let on = tab == selection
+                Button { withAnimation(.spring(response: 0.35, dampingFraction: 0.72)) { selection = tab } } label: {
+                    Text(tab.rawValue).font(.subheadline.weight(.semibold))
+                        .foregroundStyle(on ? Color(hex: "#3F2A5C") : Color(hex: "#7D7090"))
+                        .padding(.horizontal, 18).frame(minHeight: 36)
+                        .background { if on { thumb.matchedGeometryEffect(id: "bubble", in: bubble) } }
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(on ? [.isSelected] : [])
+            }
+        }
+        .padding(4)
+        .background { track }
+    }
+
+    @ViewBuilder private var thumb: some View {
+        if #available(iOS 26, *) {
+            Capsule().fill(.white.opacity(0.55)).glassEffect(.regular.interactive(), in: Capsule())
+        } else {
+            Capsule()
+                .fill(LinearGradient(colors: [.white, .white.opacity(0.82)], startPoint: .top, endPoint: .bottom))
+                .overlay(Capsule().strokeBorder(.white))
+                .overlay(alignment: .top) {
+                    Capsule().fill(LinearGradient(colors: [.white, .white.opacity(0)], startPoint: .top, endPoint: .bottom))
+                        .frame(height: 14).padding(.horizontal, 10).padding(.top, 1)
+                }
+                .shadow(color: Color(hex: "#7542CF").opacity(0.18), radius: 6, y: 3)
+        }
+    }
+
+    @ViewBuilder private var track: some View {
+        if #available(iOS 26, *) {
+            Capsule().fill(Color(hex: "#F0EAFA").opacity(0.5)).glassEffect(.regular, in: Capsule())
+        } else {
+            Capsule().fill(.ultraThinMaterial)
+                .overlay(Capsule().fill(LinearGradient(colors: [.white.opacity(0.55), Color(hex: "#F0EAFA").opacity(0.45)], startPoint: .top, endPoint: .bottom)))
+                .overlay(Capsule().strokeBorder(.white.opacity(0.7)))
+                .shadow(color: Color(hex: "#34234A").opacity(0.10), radius: 9, y: 6)
+        }
+    }
 }
 
 private struct MemoryAverage: View {

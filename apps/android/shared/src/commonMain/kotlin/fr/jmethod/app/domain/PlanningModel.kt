@@ -10,7 +10,8 @@ import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.temporal.TemporalAdjusters
 
-enum class PlanningMode { DAY, WEEK, MONTH }
+/** TIMETABLE : l’emploi du temps Pronote seul, toujours à la semaine. */
+enum class PlanningMode { DAY, WEEK, MONTH, TIMETABLE }
 
 /**
  * Modèle du Planning, porté de la logique en ligne de `PlanningView.tsx` (suites `planning` et
@@ -70,7 +71,7 @@ data class PlanningModel(
         /** Jours affichés : la date seule, la semaine du lundi au dimanche, ou les semaines entières du mois. */
         fun daysOf(mode: PlanningMode, date: LocalDate): List<LocalDate> = when (mode) {
             PlanningMode.DAY -> listOf(date)
-            PlanningMode.WEEK -> weekStart(date).let { start -> (0L..6L).map { start.plusDays(it) } }
+            PlanningMode.WEEK, PlanningMode.TIMETABLE -> weekStart(date).let { start -> (0L..6L).map { start.plusDays(it) } }
             PlanningMode.MONTH -> {
                 val start = weekStart(date.withDayOfMonth(1))
                 val end = weekStart(date.with(TemporalAdjusters.lastDayOfMonth())).plusDays(6)
@@ -81,14 +82,14 @@ data class PlanningModel(
         /** ±1 jour, semaine ou mois (`addMonths` ramène au dernier jour du mois). */
         fun navigate(mode: PlanningMode, date: LocalDate, direction: Int): LocalDate = when (mode) {
             PlanningMode.DAY -> date.plusDays(direction.toLong())
-            PlanningMode.WEEK -> date.plusWeeks(direction.toLong())
+            PlanningMode.WEEK, PlanningMode.TIMETABLE -> date.plusWeeks(direction.toLong())
             PlanningMode.MONTH -> date.plusMonths(direction.toLong())
         }
 
         fun period(mode: PlanningMode, date: LocalDate): String = when (mode) {
             PlanningMode.MONTH -> FrenchDates.monthYear(date)
             PlanningMode.DAY -> FrenchDates.weekdayDayMonthYear(date)
-            PlanningMode.WEEK -> weekStart(date).let { "${FrenchDates.dayMonthShort(it)} – ${FrenchDates.dayMonthShortYear(it.plusDays(6))}" }
+            PlanningMode.WEEK, PlanningMode.TIMETABLE -> weekStart(date).let { "${FrenchDates.dayMonthShort(it)} – ${FrenchDates.dayMonthShortYear(it.plusDays(6))}" }
         }
 
         /** Révisions visibles : cours existant, matière existante, puis filtres matière et étape. */
@@ -131,7 +132,8 @@ data class PlanningModel(
                     date = key,
                     heading = if (mode == PlanningMode.MONTH) FrenchDates.weekdayShortDay(day) else FrenchDates.weekdayDayMonthShort(day),
                     accessibilityHeading = FrenchDates.weekdayDayMonth(day),
-                    countLabel = "${dayRevisions.size} séance${if (dayRevisions.size > 1) "s" else ""}${if (isToday) " · Aujourd’hui" else ""}",
+                    countLabel = if (mode == PlanningMode.TIMETABLE) "${events.size} cours${if (isToday) " · Aujourd’hui" else ""}"
+                        else "${dayRevisions.size} séance${if (dayRevisions.size > 1) "s" else ""}${if (isToday) " · Aujourd’hui" else ""}",
                     isToday = isToday,
                     outsideMonth = if (mode == PlanningMode.MONTH) day.month != date.month || day.year != date.year else null,
                     timetableSummary = if (events.isNotEmpty()) "Emploi du temps · ${events.size} cours" else null,

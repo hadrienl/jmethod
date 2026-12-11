@@ -88,6 +88,8 @@ class PlanningTableTest {
                     val pull = remember { mutableFloatStateOf(0f) }
                     PlanningTableHeader(week, metrics, scroll, pull, {}) { opened += it }
                     PlanningTableBody(week, metrics, scroll, pull, { opened += it }, { opened += it.id })
+                    // Onglet Emploi du temps : les cours Pronote, sans les J.
+                    PlanningTableBody(week, metrics, scroll, pull, { opened += it }, { opened += it.id }, timetable = true)
                 }
             }
             onNodeWithContentDescription("lundi 30 novembre, J1 a").assertHeightIsAtLeast(48.dp).performClick()
@@ -201,6 +203,21 @@ class PlanningTableTest {
             assertTrue("petits pas cumulés : $zoom", zoom > before + 0.05f)
             onNodeWithTag("zone").performTouchInput { pinch(percentOffset(0.45f, 0.8f), percentOffset(0.2f, 0.8f), percentOffset(0.55f, 0.8f), percentOffset(0.8f, 0.8f)) }
             assertTrue("pincement : $zoom", zoom > 1.2f)
+        }
+    }
+
+    @Test fun weekShowsOnlyRevisionsAndTimetableOnlyLessons() {
+        listOf(false, true).forEach { timetable ->
+            runComposeUiTest {
+                setContent {
+                    Column(Modifier.width(1000.dp)) {
+                        PlanningTableBody(week, planningTableMetrics(1000.dp, 7), rememberScrollState(), remember { mutableFloatStateOf(0f) }, {}, {}, timetable = timetable)
+                    }
+                }
+                val tiles = onAllNodesWithContentDescription("lundi 30 novembre, J1 a").fetchSemanticsNodes().size
+                val lessons = onAllNodesWithContentDescription("lundi 30 novembre, cours, ANGLAIS, de 08:00 à 09:00, salle B12").fetchSemanticsNodes().size
+                assertEquals(if (timetable) 0 to 1 else 1 to 0, tiles to lessons)
+            }
         }
     }
 }

@@ -49,4 +49,22 @@ final class TodayDashboardTests: XCTestCase {
         let stats=TodayDashboard.build(doc,today:today,days:7)
         XCTAssertNil(stats.average);XCTAssertEqual(stats.completed,0);XCTAssertTrue(stats.points.isEmpty)
     }
+
+    func testSubjectGradesMatchPronoteNamesToAppSubjects() {
+        let subjects = [Subject(id: "maths", name: "Mathématiques", color: "#38BDF8"), Subject(id: "histoire-geo", name: "Histoire-géographie", color: "#94A3B8"),
+                        Subject(id: "physique-chimie", name: "Physique-chimie", color: "#6366F1"), Subject(id: "eps", name: "EPS", color: "#22C55E"),
+                        Subject(id: "musique", name: "Musique", color: "#65A30D")]
+        let grades = SchoolGrades(periodId: "t2", period: "Trimestre 2", readAt: "2026-12-07T10:00:00Z", average: 15, marks: [],
+                                  subjects: [.init(id: "1", subject: "MATHEMATIQUES", value: 16.4), .init(id: "2", subject: "HISTOIRE-GEOGRAPHIE", value: 15),
+                                             .init(id: "3", subject: "ENS. MORAL & CIVIQUE", value: 17), .init(id: "4", subject: "EMC", value: 17),
+                                             .init(id: "5", subject: "ED.PHYSIQUE & SPORT.", value: 12), .init(id: "6", subject: "MUSIQUE", value: nil),
+                                             .init(id: "7", subject: "PHYSIQUE-CHIMIE", value: 25)])
+        let result = TodayDashboard.subjectGrades(grades, subjects: subjects)
+        XCTAssertEqual(result["maths"] ?? 0, 16.4, accuracy: 1e-9)
+        XCTAssertEqual(result["histoire-geo"] ?? 0, 16, accuracy: 1e-9)
+        XCTAssertEqual(result["eps"] ?? 0, 12, accuracy: 1e-9)
+        XCTAssertNil(result["musique"])
+        XCTAssertNil(result["physique-chimie"])
+        XCTAssertTrue(TodayDashboard.subjectGrades(nil, subjects: subjects).isEmpty)
+    }
 }

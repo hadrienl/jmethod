@@ -12,7 +12,13 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -46,6 +52,7 @@ internal fun TodayWidgetCard(
     state: TodayWidgetState,
     courses: List<Course>,
     subjects: List<Subject>,
+    revisions: List<Revision>,
     offline: Boolean,
     refreshing: Boolean,
     onStart: (String) -> Unit,
@@ -99,40 +106,64 @@ internal fun TodayWidgetCard(
     val ink = subjectColor(ColorWheel.mix(subject?.color ?: "#8B5CF6", "#0F172A", .65))
     Column(
         Modifier.fillMaxWidth().clip(JShapes.card).background(lerp(Color.White, tint, .08f))
-            .border(1.dp, lerp(Color.White, tint, .25f), JShapes.card).padding(JSpacing.l),
-        verticalArrangement = Arrangement.spacedBy(JSpacing.m),
+            .border(1.dp, lerp(Color.White, tint, .25f), JShapes.card),
     ) {
-        Text(if (next == null) "TON PROGRAMME" else "TON PROCHAIN PETIT PAS", style = MaterialTheme.typography.labelMedium, color = ink)
-        if (offline || refreshing) Text(if (refreshing) "Actualisation de ton programme…" else "Hors ligne · Programme enregistré sur cet appareil",
-            style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
-        BoxWithConstraints {
-            val effectiveWidth = maxWidth / LocalDensity.current.fontScale.coerceAtLeast(1f)
-            Row(horizontalArrangement = Arrangement.spacedBy(JSpacing.l), verticalAlignment = Alignment.CenterVertically) {
-                if (effectiveWidth >= 280.dp) SubjectArtwork(subject, Modifier.size(if (effectiveWidth >= 560.dp) 136.dp else 92.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
-                    if (next != null && course != null) {
-                        Text(listOfNotNull(subject?.name, next.stepLabel).joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = ink)
-                        Text(course.title, style = MaterialTheme.typography.headlineSmall, color = JColors.Slate900, modifier = Modifier.semantics { heading() })
-                        Text(if (fr.jmethod.app.domain.ExpectedLevel.of(next) == null) "Découvre ce cours, puis valide ta séance." else "Tu l’as déjà appris. Voyons ce qu’il t’en reste.", color = JColors.Slate600, style = MaterialTheme.typography.bodyMedium)
-                        Text(listOf(next.phaseLabel, RevisionProgrammes.references(next, courses)).filter { it.isNotBlank() }.joinToString(" · "),
-                            color = ink, style = MaterialTheme.typography.bodySmall)
-                    } else {
-                        Text(if (waitingForData) "Ton programme du soir" else title, style = MaterialTheme.typography.headlineSmall,
-                            color = JColors.Slate900, modifier = Modifier.semantics { heading() })
+        Column(Modifier.fillMaxWidth().padding(JSpacing.l), verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
+            Text(if (next == null) "TON PROGRAMME" else "TON PROCHAIN PETIT PAS", style = MaterialTheme.typography.labelMedium, color = ink)
+            if (offline || refreshing) Text(if (refreshing) "Actualisation de ton programme…" else "Hors ligne · Programme enregistré sur cet appareil",
+                style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+            BoxWithConstraints {
+                val effectiveWidth = maxWidth / LocalDensity.current.fontScale.coerceAtLeast(1f)
+                Row(horizontalArrangement = Arrangement.spacedBy(JSpacing.l), verticalAlignment = Alignment.CenterVertically) {
+                    if (effectiveWidth >= 280.dp) SubjectArtwork(subject, Modifier.size(if (effectiveWidth >= 560.dp) 136.dp else 92.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
+                        if (next != null && course != null) {
+                            Text(listOfNotNull(subject?.name, next.stepLabel).joinToString(" · "), style = MaterialTheme.typography.labelLarge, color = ink)
+                            Text(course.title, style = MaterialTheme.typography.headlineSmall, color = JColors.Slate900, modifier = Modifier.semantics { heading() })
+                            Text(if (fr.jmethod.app.domain.ExpectedLevel.of(next) == null) "Découvre ce cours, puis valide ta séance." else "Tu l’as déjà appris. Voyons ce qu’il t’en reste.", color = JColors.Slate600, style = MaterialTheme.typography.bodyMedium)
+                            Text(listOf(next.phaseLabel, RevisionProgrammes.references(next, courses)).filter { it.isNotBlank() }.joinToString(" · "),
+                                color = ink, style = MaterialTheme.typography.bodySmall)
+                        } else {
+                            Text(if (waitingForData) "Ton programme du soir" else title, style = MaterialTheme.typography.headlineSmall,
+                                color = JColors.Slate900, modifier = Modifier.semantics { heading() })
+                        }
                     }
                 }
             }
+            if (state.removedFromPlan > 0) Text("Séances retirées de ta sélection car elles ne sont plus disponibles : ${state.removedFromPlan}.", style = MaterialTheme.typography.bodySmall)
+            HorizontalDivider(color = tint.copy(alpha = .18f))
+            // Le choix de reprise, l’ordre des séances et l’accès aux documents sont conservés.
+            Text(message, color = ink, style = MaterialTheme.typography.bodyMedium)
+            Button(onClick = action.second) { Text(action.first) }
+            if (next != null && RevisionSession.hasDocuments(course)) OutlinedButton(onClick = { onReview(next.id) }) { Text("Revoir le cours") }
+            if (mode == TodayWidgetMode.PLAN_ACTIVE) TextButton(onClick = onPrepare) { Text("Modifier ma reprise") }
         }
-        if (state.removedFromPlan > 0) Text("Séances retirées de ta sélection car elles ne sont plus disponibles : ${state.removedFromPlan}.", style = MaterialTheme.typography.bodySmall)
-        HorizontalDivider(color = tint.copy(alpha = .18f))
-        // Le choix de reprise, l’ordre des séances et l’accès aux documents sont conservés.
-        Text(message, color = ink, style = MaterialTheme.typography.bodyMedium)
-        Button(onClick = action.second) { Text(action.first) }
-        if (next != null && RevisionSession.hasDocuments(course)) OutlinedButton(onClick = { onReview(next.id) }) { Text("Revoir le cours") }
-        if (mode == TodayWidgetMode.PLAN_ACTIVE) TextButton(onClick = onPrepare) { Text("Modifier ma reprise") }
-        val total = state.completed + state.remaining
-        if (total > 0) LinearProgressIndicator(progress = { state.completed.toFloat() / total }, color = tint,
-            trackColor = tint.copy(alpha = .12f), modifier = Modifier.fillMaxWidth())
+        // Avancement du cours, de J0 (0 %) au dernier J (100 %), collé au bas de la carte.
+        if (next != null && course != null) CourseProgressBar(TodayWidgetState.courseProgress(next, revisions), tint, ink)
+    }
+}
+
+@Composable
+private fun CourseProgressBar(percent: Int, tint: Color, ink: Color) {
+    val fraction = percent / 100f
+    Column(
+        Modifier.fillMaxWidth().semantics(mergeDescendants = true) {
+            contentDescription = "Avancement du cours : $percent %"
+            progressBarRangeInfo = ProgressBarRangeInfo(fraction, 0f..1f)
+        },
+    ) {
+        // Pourcentage fixe à droite, au-dessus de la fin de la barre.
+        Text(
+            "$percent %", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold, color = ink.copy(alpha = .8f),
+            textAlign = TextAlign.End, modifier = Modifier.fillMaxWidth().padding(horizontal = JSpacing.l),
+        )
+        Spacer(Modifier.height(4.dp))
+        Box(Modifier.fillMaxWidth().height(9.dp).background(lerp(Color.White, tint, .2f))) {
+            if (percent > 0) Box(
+                Modifier.fillMaxHeight().fillMaxWidth(fraction)
+                    .clip(RoundedCornerShape(topEnd = 3.dp, bottomEnd = 3.dp)).background(lerp(tint, Color.White, .25f)),
+            )
+        }
     }
 }
 

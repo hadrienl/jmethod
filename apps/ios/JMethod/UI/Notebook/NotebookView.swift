@@ -48,12 +48,6 @@ struct NotebookView: View {
         }.sorted { $0.due < $1.due }
     }
 
-    private struct HomeworkGroup: Identifiable {
-        var date: String
-        var items: [NotebookHomework]
-        var id: String { date }
-    }
-
     private enum HomeworkFilter: String, CaseIterable {
         case todo = "À faire", done = "Faits", all = "Tous"
     }
@@ -88,11 +82,108 @@ struct NotebookView: View {
         }.sorted { $0.due < $1.due }
     }
 
-    private var homeworkGroups: [HomeworkGroup] {
-        let byDate = Dictionary(grouping: homework) { item in
-            item.dueDate < app.today && !done(item) ? "" : item.dueDate
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Frise à gauche sur grand écran ; titres empilés au-dessus des cartes sinon.
+    private var wideTimeline: Bool { sizeClass == .regular && !typeSize.isAccessibilitySize }
+
+    private enum TimelineItem: Identifiable {
+        case homework(NotebookHomework, index: Int)
+        case personal(PersonalHomework)
+        case cached(CachedHomework)
+
+        var id: String {
+            switch self {
+            case let .homework(item, index): "h-\(index)-\(item.agendaKey)"
+            case let .personal(task): "p-" + task.id
+            case let .cached(item): "c-" + item.key
+            }
         }
-        return byDate.keys.sorted().map { HomeworkGroup(date: $0, items: byDate[$0] ?? []) }
+
+        var due: String {
+            switch self {
+            case let .homework(item, _): item.dueDate
+            case let .personal(task): task.due
+            case let .cached(item): item.due
+            }
+        }
+    }
+
+    private func isDone(_ item: TimelineItem) -> Bool {
+        switch item {
+        case let .homework(homework, _): done(homework)
+        case let .personal(task): task.done
+        case let .cached(cached): followUp.localChecks[cached.key] ?? (cached.remoteDone == true)
+        }
+    }
+
+    private var timeline: [(group: AgendaDueGroup, items: [TimelineItem])] {
+        let items: [TimelineItem] = homework.enumerated().map { TimelineItem.homework($0.element, index: $0.offset) } +
+            personal.map(TimelineItem.personal) + cached.map(TimelineItem.cached)
+        let grouped = Dictionary(grouping: items) { AgendaTimeline.group(due: $0.due, done: isDone($0), today: app.today) }
+        return grouped.keys.sorted().map { key in (key, (grouped[key] ?? []).sorted { $0.due < $1.due }) }
+    }
+
+    private func tint(_ label: String) -> Color {
+        SubjectMatcher.match(label, subjects: subjects).map { Color(hex: $0.color) } ?? Color(hex: "#94A3B8")
+    }
+
+    @ViewBuilder private func timelineCard(_ item: TimelineItem) -> some View {
+        let done = isDone(item)
+        let late = !done && item.due < app.today
+        let dueLabel = FrenchDate.format(item.due, "EEEE d MMMM")
+        switch item {
+        case let .homework(homework, _):
+            HomeworkTimelineCard(subject: homework.subject, color: tint(homework.subject), description: homework.description,
+                                 dueLabel: dueLabel, late: late, wide: wideTimeline,
+                                 documents: homework.attachments.count + homework.links.count) {
+                if canTrack(homework) {
+                    DeclareDoneButton(done: done) { checked in
+                        guard canTrack(homework), self.done(homework) != checked else { return }
+                        updateFollowUp { $0.localChecks[homework.agendaKey] = checked }
+                    }
+                } else {
+                    PronoteDoneStatus(remoteDone: homework.remoteDone)
+                }
+            } details: {
+                LinksAndAttachments(links: homework.links, attachments: homework.attachments, model: model, openLink: open)
+            } extra: { EmptyView() }
+        case let .personal(task):
+            HomeworkTimelineCard(subject: subjects.first { $0.id == task.subjectId }?.name ?? "Matière supprimée",
+                                 color: subjects.first { $0.id == task.subjectId }.map { Color(hex: $0.color) } ?? Color(hex: "#94A3B8"),
+                                 description: task.description, dueLabel: dueLabel, late: late, wide: wideTimeline, documents: 0) {
+                DeclareDoneButton(done: task.done) { checked in
+                    updateFollowUp { data in
+                        if let index = data.personal.firstIndex(where: { $0.id == task.id }) { data.personal[index].done = checked }
+                    }
+                }
+            } details: { EmptyView() } extra: {
+                HStack {
+                    Text("Devoir personnel").font(.caption).foregroundStyle(Theme.textMuted)
+                    Spacer()
+                    Button("Modifier") { editor = task }
+                    Button("Supprimer", role: .destructive) { pendingDelete = task }
+                }
+                .font(.subheadline)
+            }
+        case let .cached(cached):
+            HomeworkTimelineCard(subject: cached.subject, color: tint(cached.subject), description: cached.description,
+                                 dueLabel: dueLabel, late: late, wide: wideTimeline, documents: 0) {
+                if !cached.unavailable && cached.sourceTag != nil {
+                    DeclareDoneButton(done: done) { checked in
+                        guard checked != done else { return }
+                        updateFollowUp { $0.localChecks[cached.key] = checked }
+                    }
+                } else {
+                    PronoteDoneStatus(remoteDone: cached.remoteDone)
+                }
+            } details: { EmptyView() } extra: {
+                Text((cached.unavailable ? "Source indisponible sur la dernière lecture"
+                      : "Gardé sur cet appareil · lu le " + FrenchDate.format(String(cached.observedAt.prefix(10)), "dd/MM/yyyy")) +
+                     (cached.documentNames.isEmpty ? "" : " · documents à actualiser : " + cached.documentNames.joined(separator: ", ")))
+                    .font(.caption).foregroundStyle(Theme.textMuted)
+            }
+        }
     }
 
     private var attachmentCount: Int {
@@ -194,50 +285,6 @@ struct NotebookView: View {
                         }
                         .buttonStyle(.borderedProminent)
                         .disabled(agendaScope == nil || subjects.isEmpty)
-                        if !personal.isEmpty { Text("Devoirs personnels").font(.headline).accessibilityAddTraits(.isHeader) }
-                        ForEach(personal) { task in
-                            NotebookCard {
-                                Text((subjects.first { $0.id == task.subjectId }?.name ?? "Matière supprimée") +
-                                     " · " + (task.due < app.today && !task.done ? "En retard · " : "") + dayLabel(task.due))
-                                    .font(.headline)
-                                Text(task.description).textSelection(.enabled)
-                                Toggle("Fait sur cet appareil", isOn: Binding(get: { task.done }, set: { checked in
-                                    updateFollowUp { data in
-                                        if let index = data.personal.firstIndex(where: { $0.id == task.id }) { data.personal[index].done = checked }
-                                    }
-                                }))
-                                HStack {
-                                    Button("Modifier") { editor = task }
-                                    Spacer()
-                                    Button("Supprimer", role: .destructive) { pendingDelete = task }
-                                }
-                            }
-                        }
-                    }
-                    if model.tab == .homework && !cached.isEmpty {
-                        Text("Devoirs connus · cache local").font(.headline).accessibilityAddTraits(.isHeader)
-                        ForEach(cached) { item in
-                            let checked = followUp.localChecks[item.key] ?? (item.remoteDone == true)
-                            NotebookCard {
-                                Text(item.subject + " · " + (!checked && item.due < app.today ? "En retard · " : "") + dayLabel(item.due))
-                                    .font(.headline)
-                                Text(item.description)
-                                Text(item.unavailable ? "Source indisponible sur la dernière lecture"
-                                     : "Dernière lecture : " + String(item.observedAt.prefix(10)))
-                                    .font(.caption).foregroundStyle(Theme.textSecondary)
-                                Text("Statut Pronote connu : " + (item.remoteDone.map { $0 ? "fait" : "à faire" } ?? "inconnu"))
-                                    .font(.caption)
-                                if !item.documentNames.isEmpty {
-                                    Text("Documents à actualiser : " + item.documentNames.joined(separator: ", ")).font(.caption)
-                                }
-                                if !item.unavailable && item.sourceTag != nil {
-                                    Toggle("Fait sur cet appareil", isOn: Binding(get: { checked }, set: { value in
-                                        guard value != checked else { return }
-                                        updateFollowUp { $0.localChecks[item.key] = value }
-                                    }))
-                                }
-                            }
-                        }
                     }
                     if let snapshot = visibleSnapshot {
                         summary(snapshot)
@@ -255,17 +302,16 @@ struct NotebookView: View {
                             if homework.isEmpty && personal.isEmpty && cached.isEmpty && snapshot.homeworkComplete && !model.loading && model.error == nil {
                                 empty("Aucun devoir ne correspond aux filtres de la période chargée.")
                             }
-                            ForEach(homeworkGroups, id: \.date) { group in
-                                Text(group.date.isEmpty ? "En retard" : dayLabel(group.date))
-                                    .font(.headline).accessibilityAddTraits(.isHeader)
-                                ForEach(Array(group.items.enumerated()), id: \.offset) {
-                                    let item = $0.element
-                                    HomeworkCard(item: item, model: model, openLink: open,
-                                                 localCheck: canTrack(item) ? Binding(get: { done(item) }, set: { checked in
-                                                     guard canTrack(item), done(item) != checked else { return }
-                                                     updateFollowUp { $0.localChecks[item.agendaKey] = checked }
-                                                 }) : nil)
-                                }
+                        }
+                    }
+                    if model.tab == .homework {
+                        // Frise par échéance : devoirs Pronote, devoirs personnels et devoirs connus du cache local.
+                        let groups = timeline
+                        ForEach(Array(groups.enumerated()), id: \.element.group) { index, entry in
+                            HomeworkTimelineGroup(group: entry.group,
+                                                  subtitle: AgendaTimeline.subtitle(entry.group, dues: entry.items.map(\.due), today: app.today),
+                                                  wide: wideTimeline, last: index == groups.count - 1) {
+                                ForEach(entry.items) { item in timelineCard(item) }
                             }
                         }
                     }
@@ -437,35 +483,6 @@ private struct SessionCard: View {
             .disabled(busy)
             .accessibilityLabel(preparing ? "Préparation du cours en cours" : "Créer un cours à partir de cette séance")
             .accessibilityHint("Télécharge les documents, puis ouvre le formulaire prérempli")
-        }
-    }
-}
-
-private struct HomeworkCard: View {
-    let item: NotebookHomework
-    let model: NotebookModel
-    let openLink: (String) -> Void
-    let localCheck: Binding<Bool>?
-
-    var body: some View {
-        NotebookCard {
-            HStack(alignment: .firstTextBaseline) {
-                Text(item.subject).font(.cardTitle)
-                Spacer(minLength: Spacing.xs)
-                Text("Pour le \(FrenchDate.format(item.dueDate, "EEEE d MMMM"))").font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Text(item.description.isEmpty ? "Travail à faire" : item.description).font(.subheadline).textSelection(.enabled)
-            Label(item.remoteDone.map { $0 ? "Statut Pronote : fait" : "Statut Pronote : à faire" } ?? "Statut Pronote : inconnu",
-                  systemImage: item.remoteDone == true ? "checkmark.circle.fill" : "circle")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(item.remoteDone == true ? Theme.success : Theme.textSecondary)
-            LinksAndAttachments(links: item.links, attachments: item.attachments, model: model, openLink: openLink)
-            if let localCheck {
-                Toggle("Fait sur cet appareil", isOn: localCheck)
-                    .accessibilityHint("Ce suivi n’est pas transmis à Pronote.")
-            }
         }
     }
 }

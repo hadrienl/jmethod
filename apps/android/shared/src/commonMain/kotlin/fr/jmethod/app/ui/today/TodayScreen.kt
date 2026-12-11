@@ -143,7 +143,7 @@ fun TodayScreen(
             LazyColumn(state = listState, contentPadding = screenPadding(contentPadding, 24.dp), verticalArrangement = Arrangement.spacedBy(JSpacing.l)) {
                 item(key = "header") { Header(model.headerDate, fr.jmethod.app.domain.TodayDashboard.usageCount(state.document.usageDays)) }
                 item(key = "hero") {
-                    TodayWidgetCard(widget, state.document.courses, state.document.subjects, offline, refreshing,
+                    TodayWidgetCard(widget, state.document.courses, state.document.subjects, state.document.revisions, offline, refreshing,
                         onScore, onReview, onShowCourses, onPrepare = { preparing = true }, onShowProgramme = {
                             programmeOpen = true
                             scope.launch { listState.animateScrollToItem(3) }

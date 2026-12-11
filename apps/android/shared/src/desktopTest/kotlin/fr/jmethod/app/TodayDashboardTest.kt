@@ -57,4 +57,21 @@ class TodayDashboardTest {
         assertThrows(PronoteException::class.java) { PronotePolicy.checkCall("DernieresNotes",198,JSONObject()) }
         assertThrows(PronoteException::class.java) { PronotePolicy.checkCall("SaisieNotes",198,query) }
     }
+
+    @Test fun subjectGradesMatchPronoteNamesToAppSubjects() {
+        val subjects = listOf(Subject("maths", "Mathématiques", "#38BDF8"), Subject("histoire-geo", "Histoire-géographie", "#94A3B8"),
+            Subject("physique-chimie", "Physique-chimie", "#6366F1"), Subject("eps", "EPS", "#22C55E"), Subject("musique", "Musique", "#65A30D"))
+        val grades = SchoolGrades(periodId = "t2", period = "Trimestre 2", readAt = "2026-12-07T10:00:00Z", average = 15.0, marks = emptyList(),
+            subjects = listOf(SchoolSubjectAverage("1", "MATHEMATIQUES", 16.4), SchoolSubjectAverage("2", "HISTOIRE-GEOGRAPHIE", 15.0),
+                SchoolSubjectAverage("3", "ENS. MORAL & CIVIQUE", 17.0), SchoolSubjectAverage("4", "EMC", 17.0),
+                SchoolSubjectAverage("5", "ED.PHYSIQUE & SPORT.", 12.0), SchoolSubjectAverage("6", "MUSIQUE", null),
+                SchoolSubjectAverage("7", "PHYSIQUE-CHIMIE", 25.0)))
+        val result = TodayDashboard.subjectGrades(grades, subjects)
+        assertEquals(16.4, result.getValue("maths"), 1e-9)
+        assertEquals(16.0, result.getValue("histoire-geo"), 1e-9)
+        assertEquals(12.0, result.getValue("eps"), 1e-9)
+        assertFalse("musique" in result)
+        assertFalse("physique-chimie" in result)
+        assertTrue(TodayDashboard.subjectGrades(null, subjects).isEmpty())
+    }
 }

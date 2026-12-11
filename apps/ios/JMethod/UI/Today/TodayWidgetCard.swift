@@ -67,6 +67,7 @@ struct TodayWidgetCard: View {
         let tint = Color(hex: hex)
         let ink = Color(hex: ColorWheel.blockInk(hex))
         let waiting = refreshing && state.remaining == 0 && (state.mode == .rest || state.mode == .returned)
+        VStack(spacing: 0) {
         VStack(alignment: .leading, spacing: Spacing.m) {
             Text(next == nil ? "TON PROGRAMME" : "TON PROCHAIN PETIT PAS").font(.caption.weight(.bold)).tracking(1).foregroundStyle(ink)
             if offline || refreshing { Text(refreshing ? "Actualisation de ton programme…" : "Hors ligne · Programme enregistré sur cet appareil").font(.footnote).foregroundStyle(Theme.textSecondary) }
@@ -89,10 +90,21 @@ struct TodayWidgetCard: View {
             Button(action.0, action: action.1).buttonStyle(.borderedProminent).tint(Theme.violet).controlSize(.large)
             if let next, RevisionSession.hasDocuments(course) { Button("Revoir le cours") { onReview(next.id) }.buttonStyle(.bordered) }
             if state.mode == .planActive { Button("Modifier ma reprise", action: onPrepare) }
-            if state.completed + state.remaining > 0 { ProgressView(value: Double(state.completed), total: Double(state.completed + state.remaining)).tint(tint) }
         }
+        .padding(Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(padding: Spacing.l, fill: Color(hex: ColorWheel.mix("#FFFFFF", hex, 0.08)), stroke: tint.opacity(0.25))
+            // Avancement du cours, de J0 (0 %) au dernier J (100 %), collé au bas de la carte.
+            if let next, course != nil {
+                CourseProgressBar(percent: TodayWidgetState.courseProgress(next, revisions: document.revisions),
+                                  track: Color(hex: ColorWheel.mix("#FFFFFF", hex, 0.2)),
+                                  fill: Color(hex: ColorWheel.mix(hex, "#FFFFFF", 0.25)), ink: ink)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+        .panel(padding: 0, fill: Color(hex: ColorWheel.mix("#FFFFFF", hex, 0.08)), stroke: tint.opacity(0.25))
+        // Sur iPad, la carte ne s’étire pas sur toute la largeur.
+        .frame(maxWidth: 760, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
 }
@@ -158,4 +170,35 @@ private func widgetRevisionLabel(_ revision: Revision, course: Course, document:
     let subject = document.subjects.first(where: { $0.id == course.subjectId })?.name
     return [subject, revision.stepLabel, RevisionProgrammes.references(revision, courses: document.courses)]
         .compactMap { $0 }.joined(separator: " · ")
+}
+
+/// Fine barre d'avancement du cours, avec son pourcentage au bout de la partie remplie.
+private struct CourseProgressBar: View {
+    let percent: Int
+    let track: Color
+    let fill: Color
+    let ink: Color
+
+    var body: some View {
+        let fraction = CGFloat(percent) / 100
+        VStack(spacing: 4) {
+            // Pourcentage fixe à droite, au-dessus de la fin de la barre.
+            Text("\(percent) %").font(.caption2.bold()).foregroundStyle(ink.opacity(0.8))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, Spacing.l)
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(track)
+                    if percent > 0 {
+                        UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3).fill(fill)
+                            .frame(width: proxy.size.width * fraction)
+                    }
+                }
+            }
+            .frame(height: 9)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Avancement du cours")
+        .accessibilityValue("\(percent) %")
+    }
 }
