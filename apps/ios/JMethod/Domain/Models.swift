@@ -168,6 +168,32 @@ struct PersonalHomework: Codable, Equatable, Identifiable, Sendable {
     var description: String
     var due: String
     var done = false
+    /// Pièces jointes locales : métadonnées seulement, fichiers dans `PersonalAttachmentStore` (jamais exportés).
+    var attachments: [PersonalAttachment] = []
+
+    /// Clé de l'élément dans `AgendaFollowUp.sheetLinks`.
+    var linkKey: String { AgendaFollowUp.personalLinkKey(id) }
+}
+
+/// Fichier joint par l'élève à un devoir personnel. `fileName` est le nom du fichier dans le stockage privé
+/// (`<id>.<ext>`), `name` le nom affiché ; un document lu sans fichier sur l'appareil est présenté comme absent.
+struct PersonalAttachment: Codable, Equatable, Hashable, Identifiable, Sendable {
+    var id: String
+    var name: String
+    var fileName: String
+}
+
+extension PersonalHomework {
+    /// Anciens documents sans `done` ni `attachments` : valeurs par défaut.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        subjectId = try container.decode(String.self, forKey: .subjectId)
+        description = try container.decode(String.self, forKey: .description)
+        due = try container.decode(String.self, forKey: .due)
+        done = try container.decodeIfPresent(Bool.self, forKey: .done) ?? false
+        attachments = try container.decodeIfPresent([PersonalAttachment].self, forKey: .attachments) ?? []
+    }
 }
 
 struct AgendaFollowUp: Codable, Equatable, Sendable {
@@ -175,6 +201,48 @@ struct AgendaFollowUp: Codable, Equatable, Sendable {
     var localChecks: [String: Bool] = [:]
     var cached: [String: CachedHomework] = [:]
     var coverage: [String: AgendaCoverage]?
+    /// Feuilles C associées à un élément de l'Agenda : clé de l'élément (`pn1:` d'une séance, `agendaKey` d'un devoir
+    /// Pronote, `personal:<id>` d'un devoir personnel) → identifiants de cours. Simple lien : aucune feuille modifiée.
+    var sheetLinks: [String: [String]] = [:]
+
+    static let personalLinkPrefix = "personal:"
+    static func personalLinkKey(_ id: String) -> String { personalLinkPrefix + id }
+
+    /// Identifiants des feuilles encore présentes associées à `key`, dans l'ordre d'association.
+    func linkedCourseIds(_ key: String, existing: Set<String>) -> [String] {
+        (sheetLinks[key] ?? []).filter(existing.contains)
+    }
+
+    /// Remplace les feuilles associées à `key` (doublons retirés, ordre gardé) ; une liste vide retire la clé.
+    mutating func setLinks(_ key: String, courseIds: [String]) {
+        var seen = Set<String>()
+        let unique = courseIds.filter { seen.insert($0).inserted }
+        sheetLinks[key] = unique.isEmpty ? nil : unique
+    }
+
+    /// Retire les liens vers des cours supprimés ; une clé sans feuille disparaît.
+    func pruningLinks(existing: Set<String>) -> AgendaFollowUp {
+        var copy = self
+        copy.sheetLinks = sheetLinks.compactMapValues { ids in
+            let kept = ids.filter(existing.contains)
+            return kept.isEmpty ? nil : kept
+        }
+        return copy
+    }
+}
+
+extension AgendaFollowUp {
+    init(personal: [PersonalHomework]) { self.personal = personal }
+
+    /// Champs ajoutés au fil des versions (`coverage`, `sheetLinks`) ou omis par un autre client : tous facultatifs.
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        personal = try container.decodeIfPresent([PersonalHomework].self, forKey: .personal) ?? []
+        localChecks = try container.decodeIfPresent([String: Bool].self, forKey: .localChecks) ?? [:]
+        cached = try container.decodeIfPresent([String: CachedHomework].self, forKey: .cached) ?? [:]
+        coverage = try container.decodeIfPresent([String: AgendaCoverage].self, forKey: .coverage)
+        sheetLinks = try container.decodeIfPresent([String: [String]].self, forKey: .sheetLinks) ?? [:]
+    }
 }
 
 struct AgendaCoverage: Codable, Equatable, Sendable {
