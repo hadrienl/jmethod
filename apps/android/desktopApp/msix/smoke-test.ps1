@@ -27,8 +27,14 @@ Write-Host "Installé : $($package.PackageFullName) dans $($package.InstallLocat
 
 Start-Process explorer.exe -ArgumentList "shell:AppsFolder\$($package.PackageFamilyName)!JMethod"
 Start-Sleep -Seconds 25
-$process = Get-Process -Name "J-Method" -ErrorAction SilentlyContinue
-if (-not $process) { throw "J-Method ne tourne pas 25 s après le lancement" }
-Write-Host "J-Method tourne (PID $($process.Id -join ', '))"
+$manifest = Get-AppxPackageManifest -Package $package.PackageFullName
+$app = $manifest.Package.Applications.Application | Where-Object { $_.Id -eq "JMethod" }
+if (-not $app.Executable) { throw "Exécutable absent du manifeste installé" }
+$executablePath = Join-Path $package.InstallLocation $app.Executable
+$executableName = [IO.Path]::GetFileNameWithoutExtension($app.Executable)
+$process = Get-Process -Name $executableName -ErrorAction SilentlyContinue |
+  Where-Object { $_.Path -eq $executablePath }
+if (-not $process) { throw "$executableName ne tourne pas 25 s après le lancement" }
+Write-Host "$executableName tourne (PID $($process.Id -join ', '))"
 $process | Stop-Process -Force
 Remove-AppxPackage -Package $package.PackageFullName
