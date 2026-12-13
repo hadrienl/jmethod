@@ -102,6 +102,51 @@ class DesktopTour {
     }
 
     @Test
+    fun todayDashboard() {
+        val out = System.getProperty("jmethod.tour") ?: return assumeTrue(false)
+        val dir = File(out).apply { mkdirs() }
+        val dataDir = File(dir, "dashboard-data").apply { mkdirs() }
+        val secrets = MapSecrets()
+        val container = container(dataDir, secrets)
+        runBlocking {
+            seed(container, dataDir)
+            container.repository.update { doc ->
+                val day = LocalDate.now(AppClock.ZONE).toString()
+                doc.copy(usageDays = (0..6).map { LocalDate.parse(day).minusDays(it.toLong()).toString() }, schoolGrades = fr.jmethod.app.model.SchoolGrades(
+                    scope = "synthetic", periodId = "example", period = "Trimestre d’exemple", readAt = Instant.now().toString(), average = 15.53,
+                    marks = listOf(fr.jmethod.app.model.SchoolMark("example", "Mathématiques", day, 16.0, 20.0, 1.0, "Contrôle d’exemple", false, false)),
+                    subjects = listOf(fr.jmethod.app.model.SchoolSubjectAverage("maths", "Mathématiques", 16.4)),
+                    history = listOf(fr.jmethod.app.model.SchoolAveragePoint(LocalDate.parse(day).minusDays(1).toString(),15.1),fr.jmethod.app.model.SchoolAveragePoint(day,15.53))))
+            }
+        }
+        SecretLoginStore(secrets).save(SavedLogin("abcd1234", AccountType.STUDENT, "eleve.exemple", "x"))
+        container.throttle.block(Instant.now().plusSeconds(3600))
+        val owners = Owners()
+        try {
+            scene(1280,900,container,owners) {
+                waitForText("TON PROCHAIN PETIT PAS")
+                shot(dir,"today-wide")
+                onNodeWithTag("today-usage-flame").performClick()
+                onNodeWithContentDescription("Fermer la flamme").assertIsDisplayed()
+                shot(dir,"today-fire")
+                onNodeWithContentDescription("Fermer la flamme").performClick()
+                onNodeWithText("Ton tableau de bord").performScrollTo().assertIsDisplayed()
+                shot(dir,"today-dashboard")
+                onNodeWithText("Voir mes notes").performScrollTo().performClick()
+                onNodeWithText("Contrôle d’exemple").assertIsDisplayed()
+                shot(dir,"today-notes")
+                onNodeWithText("Fermer").performClick()
+            }
+            scene(390,844,container,owners,fontScale=1.0f) {
+                waitForText("TON PROCHAIN PETIT PAS")
+                shot(dir,"today-compact")
+                onNodeWithText("Ton tableau de bord").performScrollTo()
+                shot(dir,"today-compact-dashboard")
+            }
+        } finally { owners.viewModelStore.clear() }
+    }
+
+    @Test
     fun tour() {
         val out = System.getProperty("jmethod.tour")
         assumeTrue(out != null)
@@ -143,7 +188,7 @@ class DesktopTour {
                 }
                 waitUntil(timeoutMillis = 90_000) { onAllNodesWithContentDescription("Planning").fetchSemanticsNodes().isNotEmpty() }
                 waitForIdle()
-                if (wideW >= 1280) assertTodayHeader(inline = true)
+                if (wideW >= 1280) assertTodayHeader()
                 shot(dir, "wide-$wideW-today")
                 if (!demo) {
                     val day = LocalDate.now(AppClock.ZONE)
@@ -213,7 +258,7 @@ class DesktopTour {
             }
             scene(390, 844, container, owners) {
                 waitForIdle()
-                assertTodayHeader(inline = false)
+                assertTodayHeader()
                 shot(dir, "compact-390-today")
                 tab("Planning"); shot(dir, "compact-390-planning")
                 onNodeWithText("Mois").performClick(); waitForIdle(); shot(dir, "compact-390-planning-month")
@@ -375,17 +420,12 @@ class DesktopTour {
             block()
         }
 
-    private fun DesktopComposeUiTest.assertTodayHeader(inline: Boolean) {
+    private fun DesktopComposeUiTest.assertTodayHeader() {
         val date = FrenchDates.weekdayDayMonth(LocalDate.now(AppClock.ZONE)).sentenceCase()
         val dateBounds = onNodeWithText(date).getUnclippedBoundsInRoot()
-        val flame = onAllNodesWithContentDescription("La flamme suit le programme", substring = true)
-            .onFirst().getUnclippedBoundsInRoot()
-        if (inline) {
-            assertTrue("La flamme est à droite de la date", flame.left >= dateBounds.right)
-            assertTrue("La flamme est à la hauteur de la date", flame.top < dateBounds.bottom)
-        } else {
-            assertTrue("La flamme passe sous la date", flame.top >= dateBounds.bottom)
-        }
+        val flame = onNodeWithTag("today-usage-flame").getUnclippedBoundsInRoot()
+        assertTrue("La flamme est à droite de la date", flame.left >= dateBounds.right)
+        assertTrue("La flamme est à la hauteur de la date", flame.top < dateBounds.bottom)
     }
 
     private fun DesktopComposeUiTest.waitForText(text: String) =

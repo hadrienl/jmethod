@@ -1,5 +1,11 @@
 package fr.jmethod.app.ui.planning
 
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.draw.shadow
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.rememberLazyListState
 import fr.jmethod.app.ui.components.ScrollbarBox
@@ -43,9 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -70,6 +73,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -202,6 +206,16 @@ fun PlanningScreen(
                 anchor.applied(columnPx, shown)
             }
         }
+        // Emploi du temps : hauteur libre sous le haut du tableau, relevée liste tout en haut (stable au défilement).
+        var timetableHeight by remember { mutableStateOf<Int?>(null) }
+        LaunchedEffect(listState) {
+            snapshotFlow {
+                val info = listState.layoutInfo
+                val body = info.visibleItemsInfo.firstOrNull { it.key == "table-body" || it.key == "month-table" }
+                if (body == null || listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) null
+                else info.viewportEndOffset - info.afterContentPadding - body.offset
+            }.collect { height -> if (height != null) timetableHeight = height }
+        }
         // La marge du haut (bandeau, barre d’état) est hors de la liste : l’en-tête collant ne passe pas dessous.
         val top = contentPadding.calculateTopPadding()
         ScrollbarBox(listState, Modifier.fillMaxSize().padding(top = top), barPadding = PaddingValues(bottom = contentPadding.calculateBottomPadding())) {
@@ -244,7 +258,7 @@ fun PlanningScreen(
                 }
                 when (mode) {
                     PlanningMode.MONTH -> if (largeMonth) {
-                        item(key = "month-table") { Zoomed(metrics) { PlanningMonthTable(days, metrics, horizontal, pull, onMove, touch, { viewModel.openDay(LocalDate.parse(it)) }, openRevision) } }
+                        item(key = "month-table") { Zoomed(metrics) { PlanningMonthTable(days, metrics, horizontal, pull, onMove, touch, { viewModel.openDay(LocalDate.parse(it)) }, openRevision, fillHeightPx = timetableHeight) } }
                     } else {
                         item(key = "grid") { MonthGrid(days, state.today) { viewModel.openDay(LocalDate.parse(it)) } }
                         val withContent = days.filter { it.tiles.isNotEmpty() || it.events.isNotEmpty() }
@@ -262,7 +276,10 @@ fun PlanningScreen(
                                 PlanningTableHeader(days, metrics, horizontal, pull, onMove, if (mode == PlanningMode.WEEK) { date -> viewModel.openDay(LocalDate.parse(date)) } else null)
                             }
                         }
-                        item(key = "table-body") { Zoomed(metrics) { PlanningTableBody(days, metrics, horizontal, pull, openRevision) { openEvent = it.id } } }
+                        item(key = "table-body") {
+                            Zoomed(metrics) { PlanningTableBody(days, metrics, horizontal, pull, openRevision, { openEvent = it.id }, timetable = mode == PlanningMode.TIMETABLE,
+                                fillHeightPx = timetableHeight) }
+                        }
                     } else {
                         items(days, key = { it.date }) { day -> DaySection(day, mode, onOpenRevision, onAddCourseFrom) }
                     }
@@ -327,23 +344,34 @@ private fun TodayButton(onClick: () -> Unit) {
     }
 }
 
+/** Sélecteur en pilule : fond gris clair, bulle blanche qui glisse sous le choix, sans coche ni séparateurs. */
 @Composable
 private fun ModeSelector(mode: PlanningMode, onSelect: (PlanningMode) -> Unit, modifier: Modifier = Modifier) {
-    val options = listOf(PlanningMode.DAY to "Jour", PlanningMode.WEEK to "Semaine", PlanningMode.MONTH to "Mois")
-    SingleChoiceSegmentedButtonRow(modifier.fillMaxWidth().semantics { contentDescription = "Période affichée" }) {
-        options.forEachIndexed { index, (value, label) ->
-            SegmentedButton(
-                selected = mode == value,
-                onClick = { onSelect(value) },
-                shape = SegmentedButtonDefaults.itemShape(index, options.size),
-                colors = SegmentedButtonDefaults.colors(
-                    activeContainerColor = JColors.Violet100,
-                    activeContentColor = JColors.Violet900,
-                    inactiveContainerColor = Color.White,
-                    inactiveContentColor = JColors.Slate600,
-                ),
-                modifier = Modifier.heightIn(min = 48.dp),
-            ) { Text(label, fontWeight = FontWeight.SemiBold) }
+    val options = listOf(PlanningMode.DAY to "Jour", PlanningMode.WEEK to "Semaine", PlanningMode.MONTH to "Mois", PlanningMode.TIMETABLE to "Emploi du temps")
+    val index = options.indexOfFirst { it.first == mode }.coerceAtLeast(0)
+    val position by animateFloatAsState(index.toFloat(), spring(dampingRatio = .8f, stiffness = 500f), label = "bulle")
+    val pill = RoundedCornerShape(percent = 50)
+    BoxWithConstraints(
+        modifier.fillMaxWidth().clip(pill).background(JColors.Slate100).border(1.dp, JColors.Slate200, pill).padding(4.dp)
+            .selectableGroup().semantics { contentDescription = "Période affichée" },
+    ) {
+        val item = maxWidth / options.size
+        Box(
+            Modifier.offset(x = item * position).width(item).heightIn(min = 40.dp)
+                .shadow(3.dp, pill, ambientColor = JColors.Slate300, spotColor = JColors.Slate300).clip(pill).background(Color.White),
+        )
+        Row(Modifier.fillMaxWidth()) {
+            options.forEach { (value, label) ->
+                val on = mode == value
+                Box(
+                    Modifier.weight(1f).heightIn(min = 40.dp).clip(pill)
+                        .selectable(selected = on, role = Role.Tab, onClick = { onSelect(value) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(label, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (on) JColors.Violet800 else JColors.Slate600, modifier = Modifier.padding(horizontal = JSpacing.s))
+                }
+            }
         }
     }
 }
@@ -568,9 +596,15 @@ private fun DaySection(
             Text(day.countLabel, style = MaterialTheme.typography.bodySmall, color = if (day.isToday) JColors.Violet800 else JColors.Slate600,
                 fontWeight = if (day.isToday) FontWeight.SemiBold else FontWeight.Normal)
         }
-        if (day.events.isNotEmpty()) {
+        if (mode == PlanningMode.TIMETABLE) {
             Spacer(Modifier.height(JSpacing.s))
-            Timetable(day, expandedByDefault = mode == PlanningMode.DAY, onAddCourseFrom)
+            if (day.events.isNotEmpty()) Timetable(day, expandedByDefault = true, onAddCourseFrom)
+            else Text("Aucun cours ce jour-là.", style = MaterialTheme.typography.bodyMedium, color = JColors.Slate500)
+            return@Column
+        }
+        if (day.events.isNotEmpty() && mode == PlanningMode.MONTH) {
+            Spacer(Modifier.height(JSpacing.s))
+            Timetable(day, expandedByDefault = false, onAddCourseFrom)
         }
         if (day.tiles.isNotEmpty()) {
             Spacer(Modifier.height(JSpacing.s))

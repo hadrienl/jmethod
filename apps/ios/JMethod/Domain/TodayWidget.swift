@@ -116,4 +116,19 @@ struct TodayWidgetState {
         var seen = Set<String>()
         return Array((programme.overdue + programme.due).map(\.id).filter { seen.insert($0).inserted }.prefix(3))
     }
+
+    /// Avancement du cours de la séance `next`, par étapes : chaque J validé compte autant.
+    /// J0 à faire = 0 %, dernier J validé = 100 %. Les rattrapages ne comptent pas comme des étapes.
+    /// Un programme commun à plusieurs cours forme un seul parcours.
+    static func courseProgress(_ next: Revision, revisions: [Revision]) -> Int {
+        let steps = revisions.filter { revision in
+            guard revision.isEmergencySession != true else { return false }
+            if let programme = next.programmeId { return revision.programmeId == programme }
+            return revision.programmeId == nil && revision.courseId == next.courseId
+        }
+        let gaps = steps.count - 1
+        guard gaps > 0 else { return 0 }
+        let done = min(steps.filter { $0.status == .completed }.count, gaps)
+        return (done * 200 + gaps) / (2 * gaps)
+    }
 }

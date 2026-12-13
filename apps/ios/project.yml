@@ -68,6 +68,8 @@ targets:
         buildPhase: resources
       - path: ../../native/shared/domain/success-sound-vectors.json
         buildPhase: resources
+      - path: ../../native/shared/domain/today-dashboard-vectors.json
+        buildPhase: resources
       - path: ../../native/shared/domain/today-widget-vectors.json
         buildPhase: resources
       - path: ../../native/shared/domain/streak-vectors.json

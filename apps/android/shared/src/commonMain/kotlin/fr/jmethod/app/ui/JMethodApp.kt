@@ -1,5 +1,7 @@
 package fr.jmethod.app.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.ui.focus.onFocusChanged
@@ -11,6 +13,8 @@ import androidx.compose.material3.TooltipDefaults
 import androidx.compose.material3.rememberTooltipState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -318,45 +322,62 @@ private fun AppNavigationSidebar(current: Tab, badge: Int, agendaBadge: Int, onS
     Row(Modifier.width(NavigationMode.SIDEBAR.width).fillMaxHeight().background(Color.White)) {
         val scroll = rememberScrollState()
         ScrollbarBox(scroll, Modifier.weight(1f).fillMaxHeight()) {
-            Column(
-                Modifier.fillMaxWidth().verticalScroll(scroll).padding(JSpacing.m).selectableGroup(),
-                verticalArrangement = Arrangement.spacedBy(JSpacing.s),
-            ) {
-                Row(
-                    Modifier.padding(JSpacing.s),
-                    horizontalArrangement = Arrangement.spacedBy(JSpacing.m),
-                    verticalAlignment = Alignment.CenterVertically,
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                // Marque en haut, destinations principales serrées, Réglages posés en bas de la colonne.
+                Column(
+                    Modifier.fillMaxWidth().heightIn(min = maxHeight).verticalScroll(scroll)
+                        .padding(horizontal = JSpacing.m, vertical = JSpacing.l).selectableGroup(),
+                    verticalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    BrandMark(36.dp)
-                    Text("Méthodolo J", style = MaterialTheme.typography.titleMedium)
-                }
-                Destinations.forEach { destination ->
-                    val selected = current == destination.tab
-                    var focused by remember { mutableStateOf(false) }
-                    val color = if (selected) JColors.Violet800 else JColors.Slate700
-                    Row(
-                        Modifier.fillMaxWidth().heightIn(min = 48.dp).clip(JShapes.control)
-                            .background(if (selected) JColors.Violet100 else Color.Transparent)
-                            .border(2.dp, if (focused) JColors.Violet700 else Color.Transparent, JShapes.control)
-                            .onFocusChanged { focused = it.isFocused }
-                            .selectable(selected, role = Role.Tab, onClick = { onSelect(destination.tab) })
-                            .semantics { contentDescription = spokenLabel(destination, badge, agendaBadge) }
-                            .padding(horizontal = JSpacing.m, vertical = JSpacing.s),
-                        horizontalArrangement = Arrangement.spacedBy(JSpacing.m),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(destination.icon, contentDescription = null, tint = color)
-                        Text(destination.spoken, Modifier.weight(1f).clearAndSetSemantics {}, color = color,
-                            style = MaterialTheme.typography.labelLarge)
-                        val count = destinationCount(destination, badge, agendaBadge)
-                        if (count > 0) {
-                            Badge(Modifier.clearAndSetSemantics {}, containerColor = JColors.Violet700) { Text("$count") }
+                    Column {
+                        Row(
+                            Modifier.padding(start = JSpacing.s, end = JSpacing.s, bottom = JSpacing.xl),
+                            horizontalArrangement = Arrangement.spacedBy(JSpacing.m),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            BrandMark(36.dp)
+                            Text("Méthodolo J", style = MaterialTheme.typography.titleMedium)
                         }
+                        Column(verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
+                            Destinations.filter { it.tab != Tab.SETTINGS }.forEach { SidebarItem(it, current, badge, agendaBadge, onSelect) }
+                        }
+                    }
+                    Column(Modifier.padding(top = JSpacing.l)) {
+                        HorizontalDivider(color = JColors.Slate200, modifier = Modifier.padding(bottom = JSpacing.s))
+                        Destinations.filter { it.tab == Tab.SETTINGS }.forEach { SidebarItem(it, current, badge, agendaBadge, onSelect) }
                     }
                 }
             }
         }
         VerticalDivider(color = JColors.Slate200)
+    }
+}
+
+/** Rubrique du menu latéral : pastille violet clair si choisie, aucun effet au survol ni à l’appui. */
+@Composable
+private fun SidebarItem(destination: Destination, current: Tab, badge: Int, agendaBadge: Int, onSelect: (Tab) -> Unit) {
+    val selected = current == destination.tab
+    var focused by remember { mutableStateOf(false) }
+    val background by animateColorAsState(if (selected) JColors.Violet100 else Color.Transparent, tween(150), label = "fond")
+    val color = if (selected) JColors.Violet800 else JColors.Slate700
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 46.dp).clip(JShapes.control)
+            .background(background)
+            .border(2.dp, if (focused) JColors.Violet700 else Color.Transparent, JShapes.control)
+            .onFocusChanged { focused = it.isFocused }
+            .selectable(selected, interactionSource = null, indication = null, role = Role.Tab, onClick = { onSelect(destination.tab) })
+            .semantics { contentDescription = spokenLabel(destination, badge, agendaBadge) }
+            .padding(horizontal = JSpacing.m, vertical = 11.dp),
+        horizontalArrangement = Arrangement.spacedBy(JSpacing.m),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(destination.icon, contentDescription = null, tint = color, modifier = Modifier.size(22.dp))
+        Text(destination.spoken, Modifier.weight(1f).clearAndSetSemantics {}, color = color,
+            style = MaterialTheme.typography.labelLarge, fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium)
+        val count = destinationCount(destination, badge, agendaBadge)
+        if (count > 0) {
+            Badge(Modifier.clearAndSetSemantics {}, containerColor = JColors.Violet700) { Text("$count") }
+        }
     }
 }
 

@@ -46,6 +46,8 @@ fun androidConnection(application: JMethodApplication, scope: CoroutineScope): P
         entPage = entPage,
         entScript = { entScript },
         directory = directory,
+        fetchSchoolGrades = true,
+        storeGrades = container::storeGrades,
     )
     page.listener = object : OfficialPageListener {
         override fun onPageStarted() = controller.onPageStarted()

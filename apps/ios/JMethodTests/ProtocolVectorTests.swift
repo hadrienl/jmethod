@@ -175,7 +175,7 @@ final class ProtocolVectorTests: XCTestCase {
         let safety = try section("safety")
         // Liste du jalon 1, complétée au jalon 5 par la seule `PageCahierDeTexte` (`notebook-vectors.json`, contrôlée par `checkCall`).
         let base = Set(try XCTUnwrap(safety["readOnlyFunctionIds"] as? [String]))
-        XCTAssertEqual(PronoteClient.readFunctions.subtracting(base), ["PageCahierDeTexte"])
+        XCTAssertEqual(PronoteClient.readFunctions.subtracting(base), ["PageCahierDeTexte", "DernieresNotes"])
         XCTAssertTrue(base.isSubset(of: PronoteClient.readFunctions))
         for rejected in try XCTUnwrap(safety["rejectedFunctionExamples"] as? [String]) {
             XCTAssertFalse(PronoteClient.readFunctions.contains(rejected), rejected)

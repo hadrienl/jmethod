@@ -53,59 +53,60 @@ struct TodayWidgetCard: View {
             let title = switch state.mode {
             case .resume: "Reprendre"
             case .progress, .planActive: "Continuer"
-            default: "Commencer"
+            default: "Commencer ma séance"
             }
             return (title, { onStart(id) })
         }
     }
 
     var body: some View {
-        let waitingForData = refreshing && state.remaining == 0 && (state.mode == .rest || state.mode == .returned)
+        let next = state.next
+        let course = document.courses.first { $0.id == next?.courseId }
+        let subject = document.subjects.first { $0.id == course?.subjectId }
+        let hex = subject?.color ?? "#8B5CF6"
+        let tint = Color(hex: hex)
+        let ink = Color(hex: ColorWheel.blockInk(hex))
+        let waiting = refreshing && state.remaining == 0 && (state.mode == .rest || state.mode == .returned)
+        VStack(spacing: 0) {
         VStack(alignment: .leading, spacing: Spacing.m) {
-            if offline || refreshing {
-                Text(refreshing ? "Actualisation de ton programme…" : "Hors ligne · Programme enregistré sur cet appareil")
-                    .font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-            HStack(alignment: .center, spacing: Spacing.m) {
-                VStack(alignment: .leading, spacing: Spacing.xs) {
-                    Text(waitingForData ? "Ton programme du soir" : title)
-                        .font(.title2.bold()).foregroundStyle(Theme.violetDeep).accessibilityAddTraits(.isHeader)
-                    if !waitingForData { Text(message).foregroundStyle(Theme.textSecondary) }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                if !typeSize.isAccessibilitySize {
-                    ViewThatFits(in: .horizontal) {
-                        illustration.frame(width: 112, height: 112)
-                        illustration.frame(width: 72, height: 72)
+            Text(next == nil ? "TON PROGRAMME" : "TON PROCHAIN PETIT PAS").font(.caption.weight(.bold)).tracking(1).foregroundStyle(ink)
+            if offline || refreshing { Text(refreshing ? "Actualisation de ton programme…" : "Hors ligne · Programme enregistré sur cet appareil").font(.footnote).foregroundStyle(Theme.textSecondary) }
+            HStack(spacing: Spacing.m) {
+                if !typeSize.isAccessibilitySize { SubjectArtwork(subject: subject).frame(width: 96, height: 110) }
+                VStack(alignment: .leading, spacing: Spacing.s) {
+                    if let next, let course {
+                        Text([subject?.name, next.stepLabel].compactMap { $0 }.joined(separator: " · ")).font(.subheadline.weight(.semibold)).foregroundStyle(ink)
+                        Text(course.title).font(.title2.bold()).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
+                        Text(ExpectedLevel.of(next) == nil ? "Découvre ce cours, puis valide ta séance." : "Tu l’as déjà appris. Voyons ce qu’il t’en reste.").font(.callout).foregroundStyle(Theme.textSecondary)
+                        Text([Constants.todayPhase(next.phase).label, RevisionProgrammes.references(next, courses: document.courses)].filter { !$0.isEmpty }.joined(separator: " · ")).font(.footnote).foregroundStyle(ink)
+                    } else {
+                        Text(waiting ? "Ton programme du soir" : title).font(.title2.bold()).foregroundStyle(Theme.text).accessibilityAddTraits(.isHeader)
                     }
-                }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
-            if state.removedFromPlan > 0 {
-                Text("Séances retirées de ta sélection car elles ne sont plus disponibles : \(state.removedFromPlan).")
-                    .font(.footnote).foregroundStyle(Theme.textSecondary)
-            }
-            if state.completed > 0, state.remaining > 0, state.mode == .progress || state.mode == .planActive {
-                ProgressView(value: Double(state.completed), total: Double(state.completed + state.remaining))
-                    .tint(Theme.violet)
-            }
-            if let next = state.next, let course = document.courses.first(where: { $0.id == next.courseId }) {
-                Text(widgetRevisionLabel(next, course: course, document: document)).font(.subheadline.weight(.semibold))
-                Text(course.title).font(.callout)
-            }
-            Button(action.0, action: action.1).buttonStyle(.borderedProminent).tint(Theme.violet)
-            if let next = state.next, let course = document.courses.first(where: { $0.id == next.courseId }),
-               RevisionSession.hasDocuments(course) {
-                Button("Revoir le cours") { onReview(next.id) }.buttonStyle(.bordered)
-            }
+            if state.removedFromPlan > 0 { Text("Séances retirées de ta sélection car elles ne sont plus disponibles : \(state.removedFromPlan). Seules les séances disponibles restent dans ta reprise.").font(.footnote).foregroundStyle(Theme.textSecondary) }
+            Divider().overlay(tint.opacity(0.15))
+            Text(message).font(.subheadline).foregroundStyle(ink)
+            Button(action.0, action: action.1).buttonStyle(.borderedProminent).tint(Theme.violet).controlSize(.large)
+            if let next, RevisionSession.hasDocuments(course) { Button("Revoir le cours") { onReview(next.id) }.buttonStyle(.bordered) }
             if state.mode == .planActive { Button("Modifier ma reprise", action: onPrepare) }
         }
+        .padding(Spacing.l)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .panel(padding: Spacing.l, fill: Theme.violetTrack)
+            // Avancement du cours, de J0 (0 %) au dernier J (100 %), collé au bas de la carte.
+            if let next, course != nil {
+                CourseProgressBar(percent: TodayWidgetState.courseProgress(next, revisions: document.revisions),
+                                  track: Color(hex: ColorWheel.mix("#FFFFFF", hex, 0.2)),
+                                  fill: Color(hex: ColorWheel.mix(hex, "#FFFFFF", 0.25)), ink: ink)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: Radius.panel, style: .continuous))
+        .panel(padding: 0, fill: Color(hex: ColorWheel.mix("#FFFFFF", hex, 0.08)), stroke: tint.opacity(0.25))
+        // Sur iPad, la carte ne s’étire pas sur toute la largeur.
+        .frame(maxWidth: 760, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private var illustration: some View {
-        Image("widget_\(state.mode.art)").resizable().scaledToFit().accessibilityHidden(true)
-    }
 }
 
 struct TodayResumeSheet: View {
@@ -169,4 +170,35 @@ private func widgetRevisionLabel(_ revision: Revision, course: Course, document:
     let subject = document.subjects.first(where: { $0.id == course.subjectId })?.name
     return [subject, revision.stepLabel, RevisionProgrammes.references(revision, courses: document.courses)]
         .compactMap { $0 }.joined(separator: " · ")
+}
+
+/// Fine barre d'avancement du cours, avec son pourcentage au bout de la partie remplie.
+private struct CourseProgressBar: View {
+    let percent: Int
+    let track: Color
+    let fill: Color
+    let ink: Color
+
+    var body: some View {
+        let fraction = CGFloat(percent) / 100
+        VStack(spacing: 4) {
+            // Pourcentage fixe à droite, au-dessus de la fin de la barre.
+            Text("\(percent) %").font(.caption2.bold()).foregroundStyle(ink.opacity(0.8))
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .padding(.horizontal, Spacing.l)
+            GeometryReader { proxy in
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(track)
+                    if percent > 0 {
+                        UnevenRoundedRectangle(bottomTrailingRadius: 3, topTrailingRadius: 3).fill(fill)
+                            .frame(width: proxy.size.width * fraction)
+                    }
+                }
+            }
+            .frame(height: 9)
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Avancement du cours")
+        .accessibilityValue("\(percent) %")
+    }
 }

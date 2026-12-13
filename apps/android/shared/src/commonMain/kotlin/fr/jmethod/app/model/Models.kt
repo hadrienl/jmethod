@@ -180,4 +180,6 @@ data class AppDocument(
     val streakState: StreakState? = null,
     val todayWidgetVisit: fr.jmethod.app.domain.TodayWidgetVisit? = null,
     val agendaFollowUp: Map<String, AgendaFollowUp> = emptyMap(),
+    val usageDays: List<String> = emptyList(),
+    val schoolGrades: SchoolGrades? = null,
 )

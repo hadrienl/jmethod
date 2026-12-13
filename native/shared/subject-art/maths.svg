@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" fill="none">
+<defs>
+ <linearGradient id="triangle" x1="39" y1="30" x2="149" y2="153" gradientUnits="userSpaceOnUse"><stop stop-color="#b9eaff"/><stop offset="1" stop-color="#6fc5f1"/></linearGradient>
+ <linearGradient id="ruler" x1="26" y1="0" x2="56" y2="0" gradientUnits="userSpaceOnUse"><stop stop-color="#68b9e8"/><stop offset=".48" stop-color="#a5dcf8"/><stop offset="1" stop-color="#77c6ee"/></linearGradient>
+ <filter id="shadow" x="-50%" y="-30%" width="200%" height="180%"><feDropShadow dx="0" dy="5" stdDeviation="3" flood-color="#216a9a" flood-opacity=".12"/></filter>
+</defs>
+<g transform="rotate(7 103 100)" filter="url(#shadow)">
+ <path fill-rule="evenodd" clip-rule="evenodd" d="M49 32C47 29 43 31 43 34V147C43 150 45 152 48 152H154C157 152 159 149 157 146L49 32ZM66 86V129H107L66 86Z" fill="url(#triangle)" stroke="#4ba4d7" stroke-width="1.7" stroke-linejoin="round"/>
+ <path d="M48 43V144H145" stroke="#e4f7ff" stroke-width="2" stroke-linecap="round"/>
+ <g stroke="#3187ba" stroke-width="1.6" stroke-linecap="round"><path d="M52 145V137M62 145V140M72 145V137M82 145V140M92 145V137M102 145V140M112 145V137M122 145V140M132 145V137M50 122H57M50 112H54M50 102H57M50 92H54M50 82H57M50 72H54M50 62H57"/></g>
+</g>
+<g transform="translate(13 17) rotate(-32 42 74)" filter="url(#shadow)">
+ <rect x="26" y="9" width="32" height="139" rx="5" fill="url(#ruler)" stroke="#3d95c9" stroke-width="1.7"/>
+ <path d="M29 15V141" stroke="#d7f0ff" stroke-width="2" stroke-linecap="round"/>
+ <circle cx="42" cy="22" r="4" fill="#edf8ff" stroke="#499bc9" stroke-width="1.5"/>
+ <g stroke="#226c9f" stroke-width="1.7" stroke-linecap="round"><path d="M57 37H45M57 46H51M57 55H49M57 64H51M57 73H45M57 82H51M57 91H49M57 100H51M57 109H45M57 118H51M57 127H49M57 136H51"/></g>
+ <g fill="#3b88b7"><circle cx="36" cy="37" r="1.2"/><circle cx="36" cy="73" r="1.2"/><circle cx="36" cy="109" r="1.2"/></g>
+</g>
+</svg>

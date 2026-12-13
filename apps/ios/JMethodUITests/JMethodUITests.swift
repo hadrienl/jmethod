@@ -20,6 +20,28 @@ final class JMethodUITests: XCTestCase {
 
     // MARK: Parcours
 
+    func testTodayDashboardNative() {
+        let app = launch()
+        let flame = app.buttons["today-usage-flame"]
+        XCTAssertTrue(flame.waitForExistence(timeout: 15))
+        capture(app, "39-today-top")
+        flame.tap()
+        let close = app.buttons["today-flame-close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["Une flamme qui vit avec toi."].exists)
+        capture(app, "39-today-fire")
+        close.tap()
+        let dashboard = app.staticTexts["Ton tableau de bord"]
+        scrollTo(dashboard, in: app); XCTAssertTrue(dashboard.exists)
+        capture(app, "39-today-dashboard")
+        let notes = app.buttons["Voir mes notes"]
+        scrollTo(notes, in: app); XCTAssertTrue(notes.isHittable); notes.tap()
+        XCTAssertTrue(app.staticTexts["Contrôle d’exemple"].waitForExistence(timeout: 5))
+        capture(app, "39-today-notes")
+        app.buttons["Fermer"].firstMatch.tap()
+        captureScrolling(app, "39-today-bottom", maxPages: 4)
+    }
+
     func testTabsScrollAndPlanningModes() {
         let app = launch()
         assertTabsExist(app)

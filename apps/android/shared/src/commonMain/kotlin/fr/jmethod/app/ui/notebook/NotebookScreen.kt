@@ -1,7 +1,6 @@
 package fr.jmethod.app.ui.notebook
 
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Switch
 import androidx.compose.runtime.key
 import fr.jmethod.app.model.PersonalHomework
 import fr.jmethod.app.model.Subject
@@ -69,6 +68,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import fr.jmethod.app.domain.FrenchDates
+import fr.jmethod.app.domain.AgendaTimeline
 import fr.jmethod.app.domain.sentenceCase
 import fr.jmethod.app.pronote.HomeworkItem
 import fr.jmethod.app.pronote.NotebookAttachment
@@ -88,6 +88,11 @@ import java.time.LocalDate
 import java.util.Locale
 
 private fun dayLabel(date: LocalDate) = FrenchDates.weekdayDayMonth(date).sentenceCase()
+
+private class TimelineEntry(val key: String, val due: LocalDate, val done: Boolean, val content: @Composable (Boolean) -> Unit)
+
+private fun subjectTint(label: String, subjects: List<Subject>): Color =
+    fr.jmethod.app.domain.SubjectMatcher.match(label, subjects)?.let { fr.jmethod.app.ui.components.subjectColor(it.color) } ?: JColors.Slate400
 
 private enum class HomeworkFilter(val label: String) { TODO("À faire"), DONE("Faits"), ALL("Tous") }
 
@@ -279,37 +284,6 @@ LazyColumn(
                             Text("Ajouter un devoir personnel")
                         }
                     }
-                    if (personal.isNotEmpty()) item(key = "personal-title") {
-                        Text("Devoirs personnels", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-                    }
-                    items(personal, key = { "personnel-" + it.first.id }) { (item, date, subject) ->
-                        Card {
-                            Text("$subject · ${if (date < today && !item.done) "En retard · " else ""}${dayLabel(date)}")
-                            Text(item.description)
-                            LocalHomeworkCheck(item.done) { viewModel.setPersonalDone(item.id, it) }
-                            Row {
-                                TextButton(onClick = { editing = item.id }) { Text("Modifier") }
-                                TextButton(onClick = { deleting = item.id }) { Text("Supprimer") }
-                            }
-                        }
-                    }
-                }
-                if (state.tab == NotebookTab.HOMEWORK && cached.isNotEmpty()) {
-                    item(key = "cache-title") { Text("Devoirs connus · cache local", style = MaterialTheme.typography.titleMedium) }
-                    items(cached, key = { "cache-" + it.key }) { item ->
-                        val done = ui.followUp.localChecks[item.key] ?: (item.remoteDone == true)
-                        Card {
-                            Text(item.subject + " · " + (if (!done && item.due < today.toString()) "En retard · " else "") + dayLabel(LocalDate.parse(item.due)))
-                            Text(item.description)
-                            Text(if (item.unavailable) "Source indisponible sur la dernière lecture" else "Dernière lecture : " + item.observedAt.take(10),
-                                style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
-                            Text("Statut Pronote connu : " + when (item.remoteDone) { true -> "fait"; false -> "à faire"; null -> "inconnu" })
-                            if (item.documentNames.isNotEmpty()) Text("Documents à actualiser : " + item.documentNames.joinToString())
-                            if (!item.unavailable && item.sourceTag != null) {
-                                LocalHomeworkCheck(done) { viewModel.setCachedLocalDone(item.key, it) }
-                            }
-                        }
-                    }
                 }
                 if (snapshot != null) {
                     item(key = "summary") {
@@ -359,15 +333,65 @@ LazyColumn(
                         if (homework.isEmpty() && personal.isEmpty() && cached.isEmpty() && snapshot.homeworkComplete && !state.loading && state.error == null) {
                             item(key = "no-homework") { Empty("Aucun devoir ne correspond aux filtres de la période chargée.") }
                         }
-                        homework.groupBy { if (it.dueDate < today && !done(it)) null else it.dueDate }
-                            .toList().sortedBy { it.first ?: LocalDate.MIN }.forEach { (date, group) ->
-                                item(key = "date-$date") { Text(date?.let(::dayLabel) ?: "En retard", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() }) }
-                                items(group) { item ->
-                                    HomeworkCard(item, state.downloadingId, viewModel::download, platform::openLink) {
-                                        if (canTrack(item)) LocalHomeworkCheck(done(item)) { viewModel.setLocalDone(item, it) }
-                                    }
-                                }
+                    }
+                }
+                if (state.tab == NotebookTab.HOMEWORK) {
+                    // Frise par échéance : devoirs Pronote, devoirs personnels et devoirs connus du cache local.
+                    val entries = buildList {
+                        homework.forEach { item ->
+                            val isDone = done(item)
+                            add(TimelineEntry("h-" + item.id, item.dueDate, isDone) { wide ->
+                                HomeworkTimelineCard("h-" + item.id, item.subject, subjectTint(item.subject, ui.subjects), item.description,
+                                    dayLabel(item.dueDate).replaceFirstChar { it.lowercase() }, !isDone && item.dueDate < today, wide,
+                                    item.attachments.size + item.links.size,
+                                    status = { if (canTrack(item)) DeclareDoneButton(isDone) { viewModel.setLocalDone(item, it) } else PronoteDoneStatus(item.remoteDone) },
+                                    details = {
+                                        Links(item.links, platform::openLink)
+                                        Attachments(item.attachments, state.downloadingId, viewModel::download, platform::openLink)
+                                    })
+                            })
+                        }
+                        personal.forEach { (item, date, subject) ->
+                            add(TimelineEntry("p-" + item.id, date, item.done) { wide ->
+                                HomeworkTimelineCard("p-" + item.id, subject, ui.subjects.firstOrNull { it.id == item.subjectId }?.let { fr.jmethod.app.ui.components.subjectColor(it.color) } ?: JColors.Slate400,
+                                    item.description, dayLabel(date).replaceFirstChar { it.lowercase() }, !item.done && date < today, wide, 0,
+                                    status = { DeclareDoneButton(item.done) { viewModel.setPersonalDone(item.id, it) } },
+                                    extra = {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Text("Devoir personnel", style = MaterialTheme.typography.labelMedium, color = JColors.Slate500, modifier = Modifier.weight(1f))
+                                            TextButton(onClick = { editing = item.id }) { Text("Modifier") }
+                                            TextButton(onClick = { deleting = item.id }) { Text("Supprimer") }
+                                        }
+                                    })
+                            })
+                        }
+                        cached.forEach { item ->
+                            val due = LocalDate.parse(item.due)
+                            val isDone = ui.followUp.localChecks[item.key] ?: (item.remoteDone == true)
+                            add(TimelineEntry("c-" + item.key, due, isDone) { wide ->
+                                HomeworkTimelineCard("c-" + item.key, item.subject, subjectTint(item.subject, ui.subjects), item.description,
+                                    dayLabel(due).replaceFirstChar { it.lowercase() }, !isDone && due < today, wide, 0,
+                                    status = {
+                                        if (!item.unavailable && item.sourceTag != null) DeclareDoneButton(isDone) { viewModel.setCachedLocalDone(item.key, it) }
+                                        else PronoteDoneStatus(item.remoteDone)
+                                    },
+                                    extra = {
+                                        Text((if (item.unavailable) "Source indisponible sur la dernière lecture" else "Gardé sur cet appareil · lu le " +
+                                            runCatching { FrenchDates.numeric(LocalDate.parse(item.observedAt.take(10))) }.getOrDefault(item.observedAt.take(10))) +
+                                            if (item.documentNames.isNotEmpty()) " · documents à actualiser : " + item.documentNames.joinToString() else "",
+                                            style = MaterialTheme.typography.bodySmall, color = JColors.Slate500)
+                                    })
+                            })
+                        }
+                    }
+                    val groups = entries.groupBy { AgendaTimeline.group(it.due, it.done, today) }.toSortedMap()
+                    groups.entries.forEachIndexed { index, (group, list) ->
+                        item(key = "group-" + group.name) {
+                            val wide = fr.jmethod.app.ui.components.LocalWindowLayout.current.contentWidth >= TimelineWideWidth
+                            HomeworkTimelineGroup(group, AgendaTimeline.subtitle(group, list.map { it.due }, today), wide, last = index == groups.size - 1) {
+                                list.sortedBy { it.due }.forEach { entry -> key(entry.key) { entry.content(wide) } }
                             }
+                        }
                     }
                 }
             }
@@ -452,40 +476,6 @@ internal fun NotebookContentBlock(content: NotebookContent, downloading: String?
         }
         Links(content.links, onLink)
         Attachments(content.attachments, downloading, onDownload, onLink)
-    }
-}
-
-@Composable
-private fun HomeworkCard(item: HomeworkItem, downloading: String?, onDownload: (NotebookAttachment) -> Unit, onLink: (String) -> Unit, tracking: @Composable () -> Unit) {
-    Card {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) { heading() }) {
-            Text(item.subject, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-            Text("Pour le ${dayLabel(item.dueDate).replaceFirstChar { it.lowercase() }}", style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
-        }
-        Text(item.description.ifEmpty { "Travail à faire" }, style = MaterialTheme.typography.bodyMedium, color = JColors.Slate700)
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.semantics(mergeDescendants = true) {}) {
-            if (item.done) Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = JColors.Emerald700, modifier = Modifier.size(16.dp))
-            if (item.done) Spacer(Modifier.width(JSpacing.xs))
-            Text(
-                when (item.remoteDone) {
-                    true -> "Statut Pronote : fait"
-                    false -> "Statut Pronote : à faire"
-                    null -> "Statut Pronote : inconnu"
-                },
-                style = MaterialTheme.typography.bodySmall, color = if (item.done) JColors.Emerald800 else JColors.Slate600,
-            )
-        }
-        Links(item.links, onLink)
-        Attachments(item.attachments, downloading, onDownload, onLink)
-        tracking()
-    }
-}
-
-@Composable
-private fun LocalHomeworkCheck(done: Boolean, onChange: (Boolean) -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(if (done) "Fait sur cet appareil" else "Suivi sur cet appareil", Modifier.weight(1f))
-        Switch(done, onChange, modifier = Modifier.semantics { contentDescription = "Suivi sur cet appareil" })
     }
 }
 

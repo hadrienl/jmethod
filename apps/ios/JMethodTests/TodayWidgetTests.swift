@@ -40,4 +40,22 @@ final class TodayWidgetTests: XCTestCase {
         XCTAssertNil(visit.returnDay)
         XCTAssertTrue(visit.selection.isEmpty)
     }
+
+    func testCourseProgressCountsStepsNotDays() {
+        let days = [0, 1, 3, 7, 15, 30, 50, 100]
+        func course(_ done: Int, _ id: String = "c1") -> [Revision] {
+            days.enumerated().map { i, d in
+                Revision(id: "\(id)-\(i)", courseId: id, stepIndex: i, stepLabel: "J\(d)", scheduledDate: "2026-12-01",
+                         status: i < done ? .completed : .pending, phase: .encodage)
+            }
+        }
+        XCTAssertEqual(TodayWidgetState.courseProgress(course(0)[0], revisions: course(0)), 0)
+        let atJ7 = course(3) + course(5, "other")
+        XCTAssertEqual(TodayWidgetState.courseProgress(atJ7[3], revisions: atJ7), 43)
+        let last = course(7)
+        XCTAssertEqual(TodayWidgetState.courseProgress(last[7], revisions: last), 100)
+        let emergency = Revision(id: "e", courseId: "c1", stepIndex: 2, stepLabel: "J3* (Rattrapage)", scheduledDate: "2026-12-02",
+                                 status: .pending, phase: .encodage, isEmergencySession: true)
+        XCTAssertEqual(TodayWidgetState.courseProgress(emergency, revisions: atJ7 + [emergency]), 43)
+    }
 }

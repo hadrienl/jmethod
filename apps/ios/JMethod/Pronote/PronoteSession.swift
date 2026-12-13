@@ -106,6 +106,7 @@ final class PronoteSession {
     @ObservationIgnored private weak var app: AppModel?
     @ObservationIgnored private var client: (any PronoteSessionClient)?
     @ObservationIgnored private var task: Task<Void, Never>?
+    @ObservationIgnored private var gradesTask: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
     /// Incrémenté à la déconnexion : un jeton renouvelé par une connexion antérieure n'est plus enregistré.
     @ObservationIgnored private var epoch = 0
@@ -417,6 +418,8 @@ final class PronoteSession {
     func selectChild(_ id: String) {
         guard id != selectedChildId, account?.children.contains(where: { $0.id == id }) == true else { return }
         selectedChildId = id
+        gradesTask?.cancel()
+        if let scope = agendaScope { app?.prepareSchoolGrades(scope: scope) }
         vault.saveSelectedChild(id)
         notebookScope += 1
         synchronize()
@@ -452,6 +455,7 @@ final class PronoteSession {
     /// effacés. Les cours et révisions restent. Établissement, type de compte, identifiant et mot de passe restent pour
     /// préremplir le formulaire, sauf avec `forgetLogin`.
     func disconnect(forgetLogin: Bool) async {
+        gradesTask?.cancel()
         epoch += 1
         silentRelogin = false
         cancel()
@@ -964,6 +968,29 @@ final class PronoteSession {
         errorMessage = nil
         phase = .ready
         access = .connected
+        refreshSchoolGrades()
+    }
+
+    private func refreshSchoolGrades() {
+        gradesTask?.cancel()
+        guard let scope = agendaScope else { return }
+        let epoch = self.epoch, child = selectedChildId, attempt = generation
+        app?.prepareSchoolGrades(scope: scope)
+        gradesTask = Task { [weak self] in
+            guard let self else { return }
+            do {
+                let read = try await withSession { try await $0.grades(today: SchoolDay.today(now: self.now()), childId: child) }
+                try Task.checkCancellation()
+                guard self.epoch == epoch, self.generation == attempt, self.selectedChildId == child, self.agendaScope == scope, let read else { return }
+                self.app?.applySchoolGrades(read, scope: scope)
+            } catch {
+                guard !Task.isCancelled, self.epoch == epoch, self.selectedChildId == child else { return }
+                // Notes absentes pour ce compte (onglet masqué, aucune période) : état durable, aucune alerte.
+                if (error as? PronoteFailure)?.code == "grades-unavailable" { return }
+                self.throttle.note(error, now: self.now())
+                self.app?.showToast("Notes non actualisées", "Les notes précédemment enregistrées restent disponibles. Réessaie depuis Pronote.", warning: true)
+            }
+        }
     }
 
     private func connectionFailed(_ error: Error, mode: PronoteClient.LoginMode) {

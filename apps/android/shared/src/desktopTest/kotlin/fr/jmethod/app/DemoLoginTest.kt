@@ -29,6 +29,10 @@ class DemoLoginTest {
         val today = LocalDate.now(ZoneId.of("Europe/Paris"))
         val lessons = client.timetable(today, 14)
         println("demo: cours sur 14 jours=${lessons.size} premier=${lessons.firstOrNull()?.start}")
+        val grades = client.grades(today)
+        org.junit.Assert.assertTrue("Période de notes absente", grades.periodId.isNotBlank())
+        org.junit.Assert.assertTrue("La démonstration doit fournir des notes ou des matières", grades.marks.isNotEmpty() || grades.subjects.isNotEmpty())
+        println("demo: notes=${grades.marks.size} moyennes=${grades.subjects.size} moyenneGenerale=${grades.average != null}")
         val notebook = runCatching { client.notebook(today) }
         println("demo: cahier=${notebook.map { "${it.sessions.size} séances, ${it.homework.size} devoirs" }.getOrElse { "erreur " + (it as? fr.jmethod.app.pronote.PronoteException)?.code }}")
     }

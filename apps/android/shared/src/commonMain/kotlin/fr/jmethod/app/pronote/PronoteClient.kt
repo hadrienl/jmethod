@@ -379,6 +379,24 @@ class PronoteClient(
         return results.sortedBy { it.start }
     }
 
+    val gradeScope: String? get() = gradeScopeFor(selectedChildId)
+    /** Empreinte compte/établissement/enfant des notes ; null si l’adresse n’a pas d’hôte exploitable. */
+    fun gradeScopeFor(child: String?): String? {
+        val uri = runCatching { java.net.URI(credentials.url) }.getOrNull() ?: return null
+        val host = uri.host ?: return null
+        return fr.jmethod.app.model.agendaFingerprint(listOf(host.lowercase(), uri.port.toString(), uri.path.replace("/mobile.", "/"), credentials.username, child.orEmpty()))
+    }
+
+    /** Dernières notes et moyennes publiées de la période courante, jamais de calcul scolaire approximatif. */
+    fun grades(today: LocalDate): fr.jmethod.app.model.SchoolGrades {
+        if (authorizedTabs?.contains(198) == false) throw PronoteException("grades-unavailable", "Les notes sont masquées pour ce compte.")
+        val period = SchoolGradeRules.period(parameters.getJSONObject("General"), user, today.toString())
+            ?: throw PronoteException("grades-unavailable", "Aucune période de notes disponible.")
+        val query = JSONObject().put("N", period.get("N")).put("L", period.optString("L"))
+        val data = call("DernieresNotes", JSONObject().put("Periode", query), 198)
+        return SchoolGradeRules.parse(data, period, fr.jmethod.app.data.AppDocumentCodec.isoMillis(clock())).copy(scope = gradeScope ?: throw PronoteException("grades-unavailable", "Adresse de l’établissement non reconnue."))
+    }
+
     /**
      * Cahier de textes en lecture seule sur 28 jours : contenus (onglet 89) puis, s’il est autorisé,
      * travail à faire (onglet 88). Ne crée rien et n’écrit rien dans Pronote.

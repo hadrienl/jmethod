@@ -13,6 +13,7 @@ import fr.jmethod.app.pronote.PronoteConnectionController
 import fr.jmethod.app.pronote.PronoteException
 import fr.jmethod.app.ui.pronote.PronoteConnection
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import java.time.Instant
 
@@ -54,6 +55,13 @@ fun desktopConnection(
         entPage = entPage,
         entScript = { script },
         directory = directory,
+        fetchSchoolGrades = true,
+        storeGrades = container::storeGrades,
     )
+    // Les builds de recette sans Trousseau ouvrent directement les cours enregistrés.
+    if (java.lang.Boolean.getBoolean("jmethod.noSecretStore")) scope.launch {
+        val document = container.repository.current()
+        if (document.courses.isNotEmpty() && controller.uiState.value.access == fr.jmethod.app.pronote.AccessPhase.SIGNED_OUT) controller.useLocally()
+    }
     return PronoteConnection(controller, entPage = entPage, directory = directory) { entPage.release() }
 }

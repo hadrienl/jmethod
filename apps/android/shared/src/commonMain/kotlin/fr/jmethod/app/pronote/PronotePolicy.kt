@@ -56,7 +56,7 @@ object PronotePolicy {
     /** Liste blanche stricte des fonctions de lecture ; toute écriture (Saisie…) est refusée. */
     val allowedFunctions = setOf(
         "FonctionParametres", "Identification", "Authentification", "ParametresUtilisateur",
-        "PageInfosPerso", "Navigation", "PageEmploiDuTemps", "PageCahierDeTexte",
+        "PageInfosPerso", "Navigation", "PageEmploiDuTemps", "PageCahierDeTexte", "DernieresNotes",
     )
 
     private val domaineRange = Regex("^\\[(\\d{1,3})\\.\\.(\\d{1,3})\\]$")
@@ -68,6 +68,12 @@ object PronotePolicy {
     fun checkCall(function: String, tab: Int?, data: JSONObject?) {
         if (function !in allowedFunctions || function.startsWith("Saisie")) {
             throw PronoteException("readonly", "Cette opération n’est pas autorisée en lecture seule.")
+        }
+        if (function == "DernieresNotes") {
+            val period = data?.optJSONObject("Periode")
+            if (tab != 198 || data?.length() != 1 || period == null || period.length() != 2 || !period.has("N") || !period.has("L") || period.optString("N").isBlank())
+                throw PronoteException("readonly", "Cette lecture des notes n’est pas autorisée.")
+            return
         }
         if (function != "PageCahierDeTexte") return
         val refused = PronoteException("readonly", "Cette lecture du cahier de textes n’est pas autorisée.")

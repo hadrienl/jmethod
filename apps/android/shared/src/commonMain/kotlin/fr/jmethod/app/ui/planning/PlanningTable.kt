@@ -1,5 +1,10 @@
 package fr.jmethod.app.ui.planning
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -179,7 +184,9 @@ internal fun PlanningTableHeader(
     }
 }
 
-/** Une case par J, puis les cours Pronote du jour en bas de colonne. Aucune heure pour un J. */
+/**
+ * Une case par J (aucune heure pour un J), ou, dans l’onglet Emploi du temps, les seuls cours Pronote du jour.
+ */
 @Composable
 internal fun PlanningTableBody(
     days: List<PlanningModel.Day>,
@@ -188,9 +195,20 @@ internal fun PlanningTableBody(
     pull: MutableFloatState,
     onOpenRevision: (String) -> Unit,
     onOpenEvent: (PlanningModel.EventLine) -> Unit,
+    timetable: Boolean = false,
+    /** Hauteur visible sous l’en-tête (px), que les lignes se partagent pour remplir l’écran. */
+    fillHeightPx: Int? = null,
 ) {
-    val rows = maxOf(MinRows, days.maxOf { it.tiles.size })
-    val lessons = days.maxOf { it.events.size }
+    val rows = if (timetable) 0 else maxOf(MinRows, days.maxOf { it.tiles.size })
+    val lessons = if (timetable) days.maxOf { it.events.size } else 0
+    // Les cours s’étirent pour remplir l’écran, sans jamais passer sous la hauteur tactile.
+    val lessonHeight = fillHeightPx?.takeIf { lessons > 0 }?.let { px ->
+        with(LocalDensity.current) { maxOf(metrics.touch, (px.toDp() - 8.dp) / lessons) }
+    } ?: metrics.touch
+    // Les lignes de J s’étirent elles aussi jusqu’en bas de l’écran.
+    val rowHeight = fillHeightPx?.takeIf { rows > 0 }?.let { px ->
+        with(LocalDensity.current) { maxOf(metrics.row, (px.toDp() - 4.dp) / rows) }
+    } ?: metrics.row
     val shape = RoundedCornerShape(bottomStart = TableCorner, bottomEnd = TableCorner)
     Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, Line, shape).padding(1.dp)) {
         Row(Modifier.followPull(metrics, pull).horizontalScroll(horizontal)) {
@@ -201,26 +219,28 @@ internal fun PlanningTableBody(
                         .background(if (day.isToday) JColors.Violet50 else if (weekend) JColors.Slate50 else Color.White)
                         .drawBehind {
                             if (index > 0) drawLine(Line, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx())
-                            for (row in 1..if (lessons > 0) rows else rows - 1) {
-                                val y = (metrics.row * row).toPx()
+                            for (row in 1..if (lessons > 0 || rows == 0) rows else rows - 1) {
+                                val y = (rowHeight * row).toPx()
                                 drawLine(Line, Offset(0f, y), Offset(size.width, y), 1.dp.toPx())
                             }
                         },
                 ) {
-                    Column(Modifier.fillMaxWidth().height(metrics.row * rows)) {
+                    if (rows > 0) Column(Modifier.fillMaxWidth().height(rowHeight * rows)) {
                         if (days.size == 1 && day.tiles.isEmpty() && day.empty != null) {
                             Text(day.empty, style = MaterialTheme.typography.bodyMedium, color = JColors.Slate600, modifier = Modifier.padding(JSpacing.l))
                         }
-                        day.tiles.forEach { RevisionCard(it, day, Modifier.fillMaxWidth().height(metrics.row).padding(2.dp), onOpenRevision) }
+                        day.tiles.forEach { RevisionCard(it, day, Modifier.fillMaxWidth().height(rowHeight).padding(2.dp), onOpenRevision) }
                     }
-                    if (lessons > 0) {
-                        Column(Modifier.fillMaxWidth().height(metrics.touch * lessons + 4.dp).padding(top = 2.dp)) {
-                            day.events.forEach { EventLineRow(it, day, Modifier.fillMaxWidth().height(metrics.touch).padding(horizontal = 2.dp, vertical = 1.dp), onOpenEvent) }
+                    if (timetable) {
+                        Column(Modifier.fillMaxWidth().height(lessonHeight * maxOf(lessons, 1) + 4.dp).padding(top = 2.dp)) {
+                            day.events.forEach { EventLineRow(it, day, Modifier.fillMaxWidth().height(lessonHeight).padding(horizontal = 2.dp, vertical = 1.dp), onOpenEvent, tall = lessonHeight >= 72.dp) }
                         }
                     }
                 }
             }
         }
+        if (timetable && lessons == 0) Text("Aucun cours Pronote cette semaine.", style = MaterialTheme.typography.bodyMedium,
+            color = JColors.Slate600, modifier = Modifier.padding(JSpacing.l))
         if (horizontal.maxValue in 1 until Int.MAX_VALUE) HorizontalScrollbar(horizontal, Modifier.fillMaxWidth())
     }
 }
@@ -260,7 +280,7 @@ private fun spokenEvent(line: PlanningModel.EventLine): String = with(line.event
 }
 
 @Composable
-private fun EventLineRow(line: PlanningModel.EventLine, day: PlanningModel.Day, modifier: Modifier, onOpen: (PlanningModel.EventLine) -> Unit) {
+private fun EventLineRow(line: PlanningModel.EventLine, day: PlanningModel.Day, modifier: Modifier, onOpen: (PlanningModel.EventLine) -> Unit, tall: Boolean = false) {
     val cancelled = line.event.isCancelled
     Row(
         modifier.clip(Corner).background(Color.White).border(1.dp, Line, Corner)
@@ -278,8 +298,11 @@ private fun EventLineRow(line: PlanningModel.EventLine, day: PlanningModel.Day, 
         Column {
             Text(line.event.subjectName, style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold, maxLines = 1, overflow = TextOverflow.Ellipsis,
                 color = if (cancelled) JColors.Slate600 else JColors.Slate900, textDecoration = if (cancelled) TextDecoration.LineThrough else null)
-            Text(if (cancelled) "${line.event.startTime} · Annulé" else line.event.startTime, style = MaterialTheme.typography.labelSmall.tabular(),
-                color = if (cancelled) JColors.Rose800 else JColors.Slate600, maxLines = 1)
+            val time = if (tall && line.event.endTime.isNotBlank()) "${line.event.startTime} – ${line.event.endTime}" else line.event.startTime
+            Text(if (cancelled) "$time · Annulé" else time, style = MaterialTheme.typography.labelSmall.tabular(),
+                color = if (cancelled) JColors.Rose800 else JColors.Slate600, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val room = line.event.room
+            if (tall && !room.isNullOrBlank()) Text("Salle $room", style = MaterialTheme.typography.labelSmall, color = JColors.Slate500, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
@@ -334,13 +357,19 @@ internal fun PlanningMonthTable(
     touch: Boolean,
     onOpenDay: (String) -> Unit,
     onOpenRevision: (String) -> Unit,
+    /** Hauteur visible (px) : les semaines s’étirent pour remplir l’écran et montrent alors plus de J. */
+    fillHeightPx: Int? = null,
 ) {
     val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    var headerPx by remember { mutableIntStateOf(0) }
+    val weeks = (days.size + 6) / 7
+    val weekTarget = fillHeightPx?.let { px -> with(LocalDensity.current) { (px - headerPx).toDp() - 4.dp - 1.dp * weeks } / weeks }
     val dayHeight = if (touch) metrics.touch else 28.dp * scale
     val chipHeight = if (touch) metrics.touch else 34.dp * scale
     val shape = RoundedCornerShape(TableCorner)
     Column(Modifier.fillMaxWidth().clip(shape).background(Color.White).border(1.dp, Line, shape).padding(1.dp)) {
-        Row(Modifier.fillMaxWidth().dragDays(metrics, horizontal, pull, onMove).followPull(metrics, pull).horizontalScroll(horizontal, enabled = false).clearAndSetSemantics {}) {
+        Row(Modifier.fillMaxWidth().dragDays(metrics, horizontal, pull, onMove).followPull(metrics, pull).horizontalScroll(horizontal, enabled = false).clearAndSetSemantics {}
+            .onSizeChanged { headerPx = it.height }) {
             days.take(7).forEachIndexed { index, day ->
                 Text(FrenchDates.weekdayShortDay(LocalDate.parse(day.date)).substringBefore(' ').sentenceCase(), style = MaterialTheme.typography.labelMedium, color = JColors.Slate600,
                     textAlign = TextAlign.Center, modifier = Modifier.width(metrics.column(index)).padding(vertical = JSpacing.s))
@@ -349,11 +378,15 @@ internal fun PlanningMonthTable(
         Column(Modifier.followPull(metrics, pull).horizontalScroll(horizontal)) {
             days.chunked(7).forEach { week ->
                 HorizontalDivider(Modifier.width(metrics.total), color = Line)
+                val natural = dayHeight * (if (week.any { it.tiles.size > 3 }) 2 else 1) + (chipHeight + 2.dp) * 3 + 14.dp
+                val weekHeight = weekTarget?.let { maxOf(natural, it) } ?: natural
+                // Semaine étirée : autant de J que la case en contient, la ligne « +n » restant réservée.
+                val fit = if (weekHeight > natural) maxOf(3, ((weekHeight - 14.dp - dayHeight * 2) / (chipHeight + 2.dp)).toInt()) else 3
                 Row {
                     week.forEachIndexed { index, day ->
                         val outside = day.outsideMonth == true
                         Column(
-                            Modifier.width(metrics.column(index)).height(dayHeight * (if (week.any { it.tiles.size > 3 }) 2 else 1) + (chipHeight + 2.dp) * 3 + 14.dp)
+                            Modifier.width(metrics.column(index)).height(weekHeight)
                                 .background(if (day.isToday) JColors.Violet50 else if (outside) JColors.Slate50 else Color.White)
                                 .drawBehind { drawLine(Line, Offset(0f, 0f), Offset(0f, size.height), 1.dp.toPx()) }
                                 .padding(3.dp),
@@ -374,13 +407,13 @@ internal fun PlanningMonthTable(
                                     modifier = Modifier.clip(CircleShape).background(if (day.isToday) JColors.Violet700 else Color.Transparent).padding(horizontal = 7.dp, vertical = 1.dp),
                                 )
                             }
-                            day.tiles.take(3).forEach { tile -> MonthChip(tile, day, Modifier.fillMaxWidth().height(chipHeight), onOpenRevision) }
-                            if (day.tiles.size > 3) {
+                            day.tiles.take(fit).forEach { tile -> MonthChip(tile, day, Modifier.fillMaxWidth().height(chipHeight), onOpenRevision) }
+                            if (day.tiles.size > fit) {
                                 Text(
-                                    "+${day.tiles.size - 3}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = JColors.Violet800, textAlign = TextAlign.Center,
+                                    "+${day.tiles.size - fit}", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold, color = JColors.Violet800, textAlign = TextAlign.Center,
                                     modifier = Modifier.fillMaxWidth().height(dayHeight).clip(JShapes.badge).clickable { onOpenDay(day.date) }
                                         .clearAndSetSemantics {
-                                            val more = day.tiles.size - 3
+                                            val more = day.tiles.size - fit
                                             contentDescription = "${if (more == 1) "1 autre séance" else "$more autres séances"}, ${day.accessibilityHeading}"
                                             role = Role.Button
                                             onClick("Voir ce jour") { onOpenDay(day.date); true }

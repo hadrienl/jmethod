@@ -87,5 +87,22 @@ data class TodayWidgetState(
 
         fun suggested(due: List<Revision>, overdue: List<Revision>): List<String> =
             (overdue + due).distinctBy { it.id }.take(3).map { it.id }
+
+        /**
+         * Avancement du cours de la séance [next], par étapes : chaque J validé compte autant.
+         * J0 à faire = 0 %, dernier J validé = 100 %. Les rattrapages ne comptent pas comme des étapes.
+         * Un programme commun à plusieurs cours forme un seul parcours.
+         */
+        fun courseProgress(next: Revision, revisions: List<Revision>): Int {
+            val steps = revisions.filter { revision ->
+                revision.isEmergencySession != true &&
+                    if (next.programmeId != null) revision.programmeId == next.programmeId
+                    else revision.programmeId == null && revision.courseId == next.courseId
+            }
+            val gaps = steps.size - 1
+            if (gaps <= 0) return 0
+            val done = steps.count { it.status == RevisionStatus.COMPLETED }.coerceAtMost(gaps)
+            return (done * 200 + gaps) / (2 * gaps)
+        }
     }
 }

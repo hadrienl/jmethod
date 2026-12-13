@@ -4,6 +4,7 @@ import Foundation
 protocol PronoteSessionClient: Actor {
     func login(mode: PronoteClient.LoginMode, persist: (@Sendable (PronoteCredentials) async throws -> Void)?) async throws -> PronoteAccount
     func timetable(days: Int, childId: String?, now: Date) async throws -> [PronoteLesson]
+    func grades(today: String, childId: String?) async throws -> SchoolGrades?
     func credentialSnapshot() -> PronoteCredentials
     func notebook(today: String, childId: String?) async throws -> NotebookRead
     /// - Parameter fileName: `L` brut de la pièce jointe (même vide).
@@ -21,6 +22,7 @@ struct NotebookRead: Sendable {
 }
 
 extension PronoteSessionClient {
+    func grades(today: String, childId: String?) async throws -> SchoolGrades? { nil }
     func notebook(today: String, childId: String?) async throws -> NotebookRead {
         throw PronoteFailure.invalid("notebook-unavailable", NotebookRules.unavailable)
     }
@@ -43,7 +45,7 @@ actor PronoteClient: PronoteSessionClient {
     /// `PageCahierDeTexte` (jalon 5) est limitée par `checkCall` aux onglets 88/89 et à `domaine` sur six semaines.
     static let readFunctions: Set<String> = [
         "FonctionParametres", "Identification", "Authentification", "ParametresUtilisateur",
-        "PageInfosPerso", "Navigation", "PageEmploiDuTemps", "PageCahierDeTexte",
+        "PageInfosPerso", "Navigation", "PageEmploiDuTemps", "PageCahierDeTexte", "DernieresNotes",
     ]
     static let maximumDays = 14
 
@@ -257,6 +259,18 @@ actor PronoteClient: PronoteSessionClient {
         selectedResource = child
     }
 
+    func grades(today: String, childId: String?) async throws -> SchoolGrades? {
+        await acquire()
+        defer { release() }
+        try select(childId: childId)
+        if authorizedTabs?.contains(198) == false { throw PronoteFailure.invalid("grades-unavailable", "Les notes sont masquées pour ce compte.") }
+        guard let period = SchoolGradeRules.period(general: ProtocolJSON.object(parameters["General"]), resource: selectedResource, today: today) else {
+            throw PronoteFailure.invalid("grades-unavailable", "Aucune période de notes disponible.")
+        }
+        let data = try await call("DernieresNotes", data: ["Periode": ["N": period["N"] ?? "", "L": period["L"] ?? ""]], tab: 198)
+        return try SchoolGradeRules.parse(data, period: period, readAt: Backup.isoMillis(Date()))
+    }
+
     // MARK: Cahier de textes
 
     /// Cahier de textes en lecture seule sur 28 jours : contenus (onglet 89) puis, s'il est autorisé, travail à faire
@@ -333,6 +347,13 @@ actor PronoteClient: PronoteSessionClient {
     static func checkCall(_ function: String, tab: Int?, data: [String: Any]?) throws {
         guard readFunctions.contains(function), !function.hasPrefix("Saisie") else {
             throw PronoteFailure.invalid("readonly", "Opération refusée : J-Method lit uniquement les données scolaires.")
+        }
+        if function == "DernieresNotes" {
+            guard tab == 198, let data, data.count == 1, let period = data["Periode"] as? [String: Any], period.count == 2,
+                  period["N"] != nil, period["L"] != nil, !ProtocolJSON.string(period["N"]).isEmpty else {
+                throw PronoteFailure.invalid("readonly", "Cette lecture des notes n’est pas autorisée.")
+            }
+            return
         }
         guard function == "PageCahierDeTexte" else { return }
         let refused = PronoteFailure.invalid("readonly", "Cette lecture du cahier de textes n’est pas autorisée.")
