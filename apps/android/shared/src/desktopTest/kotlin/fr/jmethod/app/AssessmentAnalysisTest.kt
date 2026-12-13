@@ -3,10 +3,10 @@ package fr.jmethod.app
 import fr.jmethod.app.model.*
 import fr.jmethod.app.ui.analysis.lessonReminder
 import fr.jmethod.app.ui.analysis.numericDifferences
-import kotlin.test.Test
-import kotlin.test.assertEquals
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
+import org.junit.Test
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 
 class AssessmentAnalysisTest {
     @Test
