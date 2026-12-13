@@ -174,6 +174,41 @@ class AndroidPlatform(private val context: Context) : PlatformServices {
         return { launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
     }
 
+    @Composable
+    override fun rememberAssessmentFile(onChosen: (String, FileSource) -> Unit): () -> Unit {
+        val resolver = LocalContext.current.contentResolver
+        val current = rememberUpdatedState(onChosen)
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+            uri?.let {
+                val name = resolver.query(it, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Document"
+                current.value(name, FileSource { requireNotNull(resolver.openInputStream(it)) })
+            }
+        }
+        return { launcher.launch("*/*") }
+    }
+
+    @Composable
+    override fun rememberAssessmentCamera(onChosen: (String, FileSource) -> Unit): (() -> Unit)? {
+        val context = LocalContext.current
+        val current = rememberUpdatedState(onChosen)
+        val pending = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            val uri = pending.value?.let(Uri::parse)
+            pending.value = null
+            if (success && uri != null) {
+                current.value("Photo.jpg", FileSource { requireNotNull(context.contentResolver.openInputStream(uri)) })
+            }
+        }
+        return {
+            val directory = java.io.File(context.cacheDir, "notebook").apply { mkdirs() }
+            val file = java.io.File.createTempFile("assessment-", ".jpg", directory)
+            val uri = FileProvider.getUriForFile(context, AUTHORITY, file)
+            pending.value = uri.toString()
+            launcher.launch(uri)
+        }
+    }
+
     /**
      * « Autour de moi » : permission de position approximative (`ACCESS_COARSE_LOCATION` seulement)
      * demandée à l’usage, puis une seule lecture par `LocationManager`. Aucune position n’est gardée.

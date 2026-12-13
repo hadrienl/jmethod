@@ -69,6 +69,19 @@ class TodayViewModel(
 
     fun saveSelection(ids: List<String>) = updateWidget { repository.saveTodaySelection(ids) }
 
+    fun saveLessonSummary(summary: fr.jmethod.app.model.LessonSummary) {
+        viewModelScope.launch {
+            try {
+                repository.update { document ->
+                    document.copy(lessonSummaries = document.lessonSummaries + (summary.lessonId to summary))
+                }
+            } catch (error: kotlinx.coroutines.CancellationException) { throw error }
+            catch (error: Exception) {
+                events.send(TodayEvent.Toast("Résumé non enregistré", "Réessaie dans un instant.", true))
+            }
+        }
+    }
+
     private fun updateWidget(action: suspend () -> Unit) {
         viewModelScope.launch {
             try { action() }

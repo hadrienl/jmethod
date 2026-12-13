@@ -26,6 +26,12 @@ fun interface FileSource {
  * ouverture de documents et de liens, sélecteurs de fichiers, page officielle Pronote.
  */
 interface PlatformServices {
+    @Composable
+    fun rememberAssessmentFile(onChosen: (String, FileSource) -> Unit): (() -> Unit)? = null
+
+    @Composable
+    fun rememberAssessmentCamera(onChosen: (String, FileSource) -> Unit): (() -> Unit)? = null
+
     /** Appareil dans les textes : « ce téléphone » ou « cet ordinateur ». */
     val device: String
 

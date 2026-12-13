@@ -76,11 +76,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import fr.jmethod.app.domain.RevisionStreak
 import fr.jmethod.app.domain.sentenceCase
@@ -120,6 +117,7 @@ fun TodayScreen(
     onSaveSelection: (List<String>) -> Unit,
     offline: Boolean,
     refreshing: Boolean,
+    onSaveSummary: (fr.jmethod.app.model.LessonSummary) -> Unit = {},
 ) {
     val model = state.model
     val flame = RevisionStreak.summary(state.document.streakState, model.today)
@@ -141,15 +139,14 @@ fun TodayScreen(
     CompositionLocalProvider(LocalScreenGutter provides 0.dp) {
         ScrollbarBox(listState, Modifier.fillMaxSize().padding(horizontal = gutter), barPadding = contentPadding) {
             LazyColumn(state = listState, contentPadding = screenPadding(contentPadding, 24.dp), verticalArrangement = Arrangement.spacedBy(JSpacing.l)) {
-                item(key = "header") { Header(model.headerDate, fr.jmethod.app.domain.TodayDashboard.usageCount(state.document.usageDays)) }
+                item(key = "header") { Column { Text("Aujourd’hui", style = MaterialTheme.typography.headlineMedium); TodayDate(model.headerDate) } }
                 item(key = "hero") {
                     TodayWidgetCard(widget, state.document.courses, state.document.subjects, state.document.revisions, offline, refreshing,
                         onScore, onReview, onShowCourses, onPrepare = { preparing = true }, onShowProgramme = {
                             programmeOpen = true
-                            scope.launch { listState.animateScrollToItem(3) }
+                            scope.launch { listState.animateScrollToItem(2) }
                         })
                 }
-                item(key = "dashboard") { TodayDashboardCards(state.document, model.today) }
                 item(key = "programme") { ProgrammeHeader(model, expanded = programmeOpen, onToggle = { programmeOpen = !programmeOpen }) }
                 if (programmeOpen) {
                     if (model.allDoneBanner) item(key = "done") { AllDoneBanner() }
@@ -157,7 +154,19 @@ fun TodayScreen(
                     if (model.emptyProgramme) item(key = "empty") { EmptyProgramme(state.document.courses.isNotEmpty()) }
                     else items(model.groups, key = { "group-" + it.subject.id }) { SubjectGroup(it, onScore, onDetail) }
                 }
-                item(key = "tomorrow") { TomorrowClasses(model, onViewCourse) { id -> state.document.pronoteEvents.firstOrNull { it.id == id }?.let(onAddCourse) } }
+                item(key = "lesson-summary") { fr.jmethod.app.ui.analysis.LessonSummaryCard(state.document, model.today, onSaveSummary) }
+                item(key = "tomorrow") {
+                    val reminders = fr.jmethod.app.ui.analysis.activeSummaries(state.document, model.today)
+                    TomorrowClasses(model, onViewCourse, reminderFor = { id ->
+                        state.document.pronoteEvents.firstOrNull { it.id == id }?.let { event ->
+                            val reminder = event.matchedSubjectId?.let(reminders::get)
+                            reminder?.takeIf {
+                                !event.isCancelled && !it.teacher.isNullOrBlank() && it.teacher == event.teacher &&
+                                    it.assessmentDate == event.date
+                            }?.assessmentHint?.takeIf(String::isNotBlank)
+                        }
+                    }) { id -> state.document.pronoteEvents.firstOrNull { it.id == id }?.let(onAddCourse) }
+                }
             }
         }
     }
@@ -177,37 +186,9 @@ private fun AllDoneBanner() {
 }
 
 @Composable
-private fun Header(date: String, usageDays: Int) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
-            TodayDate(date)
-            TodayIntro()
-        }
-        UsageFlame(usageDays)
-    }
-}
-
-@Composable
 private fun TodayDate(date: String) {
     Text(date.sentenceCase(), style = MaterialTheme.typography.titleSmall, color = JColors.Slate600)
 }
-
-@Composable
-private fun TodayIntro() {
-    Column {
-        Text(
-            buildAnnotatedString {
-                append("À ton rythme. ")
-                withStyle(SpanStyle(color = JColors.Violet700)) { append("Tu progresses.") }
-            },
-            style = MaterialTheme.typography.headlineMedium,
-            fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.semantics { heading() },
-        )
-
-    }
-}
-
 
 @Composable
 private fun ProgrammeHeader(model: TodayModel, expanded: Boolean, onToggle: () -> Unit) {
@@ -325,7 +306,7 @@ private fun RevisionRow(row: TodayModel.Row, onScore: (String) -> Unit, onDetail
 }
 
 @Composable
-private fun TomorrowClasses(model: TodayModel, onViewCourse: (String) -> Unit, onAddCourse: (String) -> Unit) {
+private fun TomorrowClasses(model: TodayModel, onViewCourse: (String) -> Unit, reminderFor: (String) -> String?, onAddCourse: (String) -> Unit) {
     SurfaceCard {
         Column(Modifier.padding(vertical = JSpacing.l)) {
             Row(
@@ -351,7 +332,7 @@ private fun TomorrowClasses(model: TodayModel, onViewCourse: (String) -> Unit, o
             } else {
                 model.tomorrowEvents.forEachIndexed { index, event ->
                     if (index > 0) HorizontalDivider(color = JColors.Slate100, modifier = Modifier.padding(start = 76.dp))
-                    TomorrowEventRow(event, onViewCourse, onAddCourse)
+                    TomorrowEventRow(event, onViewCourse, onAddCourse, reminderFor(event.id))
                 }
             }
         }
@@ -360,7 +341,7 @@ private fun TomorrowClasses(model: TodayModel, onViewCourse: (String) -> Unit, o
 
 /** Un créneau de demain : heures en colonne, matière, professeur et salle ; « Ajouter ce cours » si possible. */
 @Composable
-private fun TomorrowEventRow(event: TodayModel.TomorrowEvent, onViewCourse: (String) -> Unit, onAddCourse: (String) -> Unit) {
+private fun TomorrowEventRow(event: TodayModel.TomorrowEvent, onViewCourse: (String) -> Unit, onAddCourse: (String) -> Unit, reminder: String?) {
     val start = event.timeRange.substringBefore(" – ")
     val end = event.timeRange.substringAfter(" – ", "")
     val muted = event.cancelled
@@ -396,6 +377,7 @@ private fun TomorrowEventRow(event: TodayModel.TomorrowEvent, onViewCourse: (Str
             if (event.teacher != null) {
                 Text(event.teacher, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
             }
+            reminder?.let { Text("Contrôle annoncé · $it", style = MaterialTheme.typography.bodySmall, color = JColors.Violet700) }
             val courseId = event.courseId
             if (courseId != null) {
                 ViewCourseButton(event.subjectName) { onViewCourse(courseId) }

@@ -122,6 +122,20 @@ class DesktopPlatform(private val window: () -> Frame?, private val cacheDir: Fi
         }
     }
 
+    @Composable
+    override fun rememberAssessmentFile(onChosen: (String, FileSource) -> Unit): () -> Unit {
+        val callback = rememberUpdatedState(onChosen)
+        return {
+            val dialog = FileDialog(window(), "Choisir une copie ou une correction", FileDialog.LOAD)
+            dialog.isVisible = true
+            dialog.file?.let { name ->
+                val file = File(dialog.directory, name)
+                callback.value(name, FileSource { file.inputStream() })
+            }
+            dialog.dispose()
+        }
+    }
+
     /** Ordinateur : recherche d’établissement par ville seulement, sans localisation. */
     @Composable
     override fun rememberApproximateLocation(onResult: (ApproximatePosition?) -> Unit): (() -> Unit)? = null
