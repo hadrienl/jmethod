@@ -137,7 +137,7 @@ class DesktopPlatform(private val window: () -> Frame?, private val cacheDir: Fi
                 if (process.isAlive) process.destroyForcibly()
             }
         } finally {
-            output.delete()
+            if (!output.delete()) output.deleteOnExit()
         }
     }
 

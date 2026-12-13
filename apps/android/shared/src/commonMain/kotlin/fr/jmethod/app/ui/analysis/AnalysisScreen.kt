@@ -366,7 +366,7 @@ private fun storeAssessmentSource(container: AppContainer, id: String, source: A
         require(type == DocType.PDF || type.isImage) { "Choisis une image ou un PDF." }
         return container.courseFiles.store(id, temporary, source.name, type, null)
     } finally {
-        temporary.delete()
+        if (!temporary.delete()) temporary.deleteOnExit()
     }
 }
 
