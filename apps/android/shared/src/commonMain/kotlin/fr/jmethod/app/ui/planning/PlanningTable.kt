@@ -1,5 +1,10 @@
 package fr.jmethod.app.ui.planning
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Path
+import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -449,5 +454,32 @@ private fun MonthChip(tile: PlanningModel.Tile, day: PlanningModel.Day, modifier
         }
         Text("${tile.stepLabel} · ${tile.subjectName}", style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.SemiBold,
             color = if (tile.done) JColors.Slate600 else ink(tile.subject.color), maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+@Composable
+internal fun LunchMarker(modifier: Modifier) {
+    Box(
+        modifier.clip(JShapes.badge).background(JColors.Slate200)
+            .semantics { contentDescription = "Pause déjeuner" },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(40.dp)) {
+            val u = size.minDimension / 48f
+            val outline = Path().apply {
+                moveTo(11 * u, 9 * u)
+                lineTo(11 * u, 18 * u)
+                cubicTo(11 * u, 24.7f * u, 23 * u, 24.7f * u, 23 * u, 18 * u)
+                lineTo(23 * u, 9 * u)
+                moveTo(17 * u, 9 * u)
+                lineTo(17 * u, 40 * u)
+                moveTo(35 * u, 40 * u)
+                lineTo(35 * u, 9 * u)
+                cubicTo(31 * u, 11 * u, 29 * u, 17 * u, 29 * u, 23 * u)
+                lineTo(29 * u, 26 * u)
+                lineTo(35 * u, 26 * u)
+            }
+            drawPath(outline, JColors.Slate700, style = Stroke(width = 2.4f * u, cap = StrokeCap.Round, join = StrokeJoin.Round))
+        }
     }
 }

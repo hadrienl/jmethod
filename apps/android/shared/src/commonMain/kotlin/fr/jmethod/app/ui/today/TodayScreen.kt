@@ -33,6 +33,7 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -97,7 +98,6 @@ import fr.jmethod.app.ui.components.SubjectDot
 import fr.jmethod.app.ui.components.EmptyState
 import fr.jmethod.app.ui.components.Pill
 import androidx.compose.foundation.layout.offset
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.text.style.TextDecoration
 
 private val CardShape = JShapes.card
@@ -156,7 +156,7 @@ fun TodayScreen(
                 }
                 item(key = "lesson-summary") { fr.jmethod.app.ui.analysis.LessonSummaryCard(state.document, model.today, onSaveSummary) }
                 item(key = "tomorrow") {
-                    TomorrowClasses(model, onViewCourse, reminderFor = { id ->
+                    TomorrowClasses(model, state.document, onViewCourse, reminderFor = { id ->
                         state.document.pronoteEvents.firstOrNull { it.id == id }?.let {
                             fr.jmethod.app.ui.analysis.lessonReminder(state.document, it, model.today)
                         }
@@ -301,7 +301,7 @@ private fun RevisionRow(row: TodayModel.Row, onScore: (String) -> Unit, onDetail
 }
 
 @Composable
-private fun TomorrowClasses(model: TodayModel, onViewCourse: (String) -> Unit, reminderFor: (String) -> String?, onAddCourse: (String) -> Unit) {
+private fun TomorrowClasses(model: TodayModel, document: fr.jmethod.app.model.AppDocument, onViewCourse: (String) -> Unit, reminderFor: (String) -> String?, onAddCourse: (String) -> Unit) {
     SurfaceCard {
         Column(Modifier.padding(vertical = JSpacing.l)) {
             Row(
@@ -325,59 +325,101 @@ private fun TomorrowClasses(model: TodayModel, onViewCourse: (String) -> Unit, r
                     modifier = Modifier.padding(horizontal = JSpacing.l, vertical = JSpacing.s),
                 )
             } else {
-                model.tomorrowEvents.forEachIndexed { index, event ->
-                    if (index > 0) HorizontalDivider(color = JColors.Slate100, modifier = Modifier.padding(start = 76.dp))
-                    TomorrowEventRow(event, onViewCourse, onAddCourse, reminderFor(event.id))
+                val lunch = lunchBefore(model.tomorrowEvents)
+                Column(Modifier.padding(horizontal = JSpacing.l), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
+                    model.tomorrowEvents.forEach { event ->
+                        if (event.id == lunch) {
+                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                Spacer(Modifier.width(64.dp))
+                                fr.jmethod.app.ui.planning.LunchMarker(Modifier.fillMaxWidth().height(40.dp))
+                            }
+                        }
+                        val eventSubject = document.pronoteEvents.firstOrNull { it.id == event.id }?.matchedSubjectId
+                        val accent = document.subjects.firstOrNull { it.id == eventSubject }?.color?.let(::subjectColor)
+                            ?: JColors.Slate400
+                        TomorrowEventRow(event, accent, onViewCourse, onAddCourse, reminderFor(event.id))
+                    }
                 }
             }
         }
     }
 }
 
+/** Le plus long trou du déjeuner, seulement si les deux horaires sont connus. */
+private fun lunchBefore(events: List<TodayModel.TomorrowEvent>): String? {
+    fun minute(time: String): Int? = runCatching { java.time.LocalTime.parse(time) }
+        .getOrNull()?.let { it.hour * 60 + it.minute }
+    var endOfClasses = 0
+    var knownEnd = false
+    var bestGap = 29
+    var nextLesson: String? = null
+    for (event in events) {
+        val start = minute(event.timeRange.substringBefore(" – ")) ?: continue
+        val end = minute(event.timeRange.substringAfter(" – ", ""))
+        val middayGap = minOf(start, 14 * 60 + 30) - maxOf(endOfClasses, 11 * 60 + 30)
+        if (knownEnd && start - endOfClasses >= 40 && middayGap > bestGap) {
+            bestGap = middayGap
+            nextLesson = event.id
+        }
+        if ((end ?: start) >= endOfClasses) {
+            endOfClasses = end ?: start
+            knownEnd = end != null
+        }
+    }
+    return nextLesson
+}
+
 /** Un créneau de demain : heures en colonne, matière, professeur et salle ; « Ajouter ce cours » si possible. */
 @Composable
-private fun TomorrowEventRow(event: TodayModel.TomorrowEvent, onViewCourse: (String) -> Unit, onAddCourse: (String) -> Unit, reminder: String?) {
+private fun TomorrowEventRow(event: TodayModel.TomorrowEvent, accent: Color, onViewCourse: (String) -> Unit, onAddCourse: (String) -> Unit, reminder: String?) {
     val start = event.timeRange.substringBefore(" – ")
     val end = event.timeRange.substringAfter(" – ", "")
     val muted = event.cancelled
-    Row(Modifier.fillMaxWidth().padding(start = JSpacing.l, end = JSpacing.s, top = JSpacing.m, bottom = if (event.canAddCourse || event.courseId != null) 0.dp else JSpacing.m)) {
-        Column(Modifier.widthIn(min = 48.dp).clearAndSetSemantics {}) {
+    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(JSpacing.s)) {
+        Column(
+            Modifier.width(56.dp).fillMaxHeight().padding(vertical = JSpacing.s).clearAndSetSemantics {},
+            verticalArrangement = Arrangement.SpaceBetween,
+            horizontalAlignment = Alignment.End,
+        ) {
             Text(start, style = MaterialTheme.typography.labelLarge.tabular(), color = if (muted) JColors.Slate500 else JColors.Slate900, softWrap = false)
             if (end.isNotEmpty()) Text(end, style = MaterialTheme.typography.labelMedium.tabular(), color = JColors.Slate500, softWrap = false)
         }
-        Spacer(Modifier.width(JSpacing.m))
-        Column(Modifier.weight(1f)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(end = JSpacing.s).semantics(mergeDescendants = true) {
-                    contentDescription = listOfNotNull(event.timeRange.removeSuffix(" – "), event.subjectName, event.teacher, event.trailing).joinToString(", ")
-                },
-            ) {
-                Text(
-                    event.subjectName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = if (muted) JColors.Slate500 else JColors.Slate900,
-                    textDecoration = if (muted) TextDecoration.LineThrough else null,
-                    modifier = Modifier.weight(1f),
-                )
-                if (event.trailing != null) {
-                    Spacer(Modifier.width(JSpacing.s))
-                    if (muted) {
-                        Pill(event.trailing, JColors.Rose50, JColors.Rose800)
-                    } else {
-                        Text(event.trailing, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+        Row(Modifier.weight(1f).fillMaxHeight().clip(JShapes.control)
+            .background(if (muted) JColors.Slate100 else accent.copy(alpha = 0.11f))) {
+            Box(Modifier.width(4.dp).fillMaxHeight().background(if (muted) JColors.Slate400 else accent))
+            Column(Modifier.weight(1f).padding(horizontal = JSpacing.m, vertical = JSpacing.s)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.padding(end = JSpacing.s).semantics(mergeDescendants = true) {
+                        contentDescription = listOfNotNull(event.timeRange.removeSuffix(" – "), event.subjectName, event.teacher, event.trailing).joinToString(", ")
+                    },
+                ) {
+                    Text(
+                        event.subjectName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = if (muted) JColors.Slate500 else JColors.Slate900,
+                        textDecoration = if (muted) TextDecoration.LineThrough else null,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (event.trailing != null) {
+                        Spacer(Modifier.width(JSpacing.s))
+                        if (muted) {
+                            Pill(event.trailing, JColors.Rose50, JColors.Rose800)
+                        } else {
+                            Text(event.trailing, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+                        }
                     }
                 }
-            }
-            if (event.teacher != null) {
-                Text(event.teacher, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
-            }
-            reminder?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = JColors.Violet700) }
-            val courseId = event.courseId
-            if (courseId != null) {
-                ViewCourseButton(event.subjectName) { onViewCourse(courseId) }
-            } else if (event.canAddCourse) {
-                AddCourseButton(event.subjectName) { onAddCourse(event.id) }
+                if (event.teacher != null) {
+                    Text(event.teacher, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
+                }
+                reminder?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = JColors.Violet700) }
+                val courseId = event.courseId
+                if (courseId != null) {
+                    ViewCourseButton(event.subjectName) { onViewCourse(courseId) }
+                } else if (event.canAddCourse) {
+                    AddCourseButton(event.subjectName) { onAddCourse(event.id) }
+                }
             }
         }
     }

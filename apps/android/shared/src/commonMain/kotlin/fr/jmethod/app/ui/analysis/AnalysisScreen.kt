@@ -1,5 +1,6 @@
 package fr.jmethod.app.ui.analysis
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
@@ -9,7 +10,9 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.semantics.contentDescription
@@ -24,6 +27,8 @@ import fr.jmethod.app.ui.components.SurfaceCard
 import fr.jmethod.app.ui.components.screenPadding
 import fr.jmethod.app.ui.platform.*
 import fr.jmethod.app.ui.theme.JColors
+import fr.jmethod.app.ui.theme.JIcons
+import fr.jmethod.app.ui.theme.JShapes
 import fr.jmethod.app.ui.theme.JSpacing
 import java.io.File
 import java.time.LocalDate
@@ -40,20 +45,52 @@ fun LessonSummaryCard(document: AppDocument, day: String, onSave: (LessonSummary
         .sortedBy { it.startTime }.filter { it.matchedSubjectId != null }
     var selected by rememberSaveable(day) { mutableStateOf<String?>(null) }
     val lesson = lessons.firstOrNull { it.id == selected }
+    var choosing by rememberSaveable(day) { mutableStateOf(false) }
+    val count = lessons.count { it.id in document.lessonSummaries }
+    val weekend = parseDay(day)?.dayOfWeek in setOf(java.time.DayOfWeek.SATURDAY, java.time.DayOfWeek.SUNDAY)
     SurfaceCard {
-        Column(Modifier.padding(JSpacing.l), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
-            Text("Résume tes cours du jour", style = MaterialTheme.typography.titleLarge)
-            if (lessons.isEmpty()) Text("Aucun cours associé à une matière aujourd’hui.")
-            else {
-                val count = lessons.count { it.id in document.lessonSummaries }
-                Text("$count sur ${lessons.size} résumés")
-                lessons.forEach {
-                    OutlinedButton(onClick = { selected = it.id }) {
-                        Text("${it.startTime} · ${it.subjectName}" + if (it.id in document.lessonSummaries) " · Résumé saisi" else "")
-                    }
+        Column(
+            Modifier.fillMaxWidth().background(JColors.Violet50).padding(JSpacing.l),
+            verticalArrangement = Arrangement.spacedBy(JSpacing.m),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
+                Box(Modifier.size(52.dp).clip(JShapes.control).background(JColors.Violet100), contentAlignment = Alignment.Center) {
+                    Icon(JIcons.Notebook, contentDescription = null, tint = JColors.Violet700, modifier = Modifier.size(26.dp))
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Text("Résume tes cours du jour", style = MaterialTheme.typography.titleLarge)
+                    Text(
+                        when {
+                            lessons.isNotEmpty() -> "$count sur ${lessons.size} résumés"
+                            weekend -> "C’est le week-end !"
+                            else -> "Pas de cours aujourd’hui."
+                        },
+                        color = JColors.Slate600,
+                    )
+                }
+            }
+            if (lessons.isNotEmpty()) {
+                Button(onClick = { choosing = true }, shape = androidx.compose.foundation.shape.CircleShape) {
+                    Text(if (count == lessons.size) "Relire mes résumés" else "Rédiger un résumé")
                 }
             }
         }
+    }
+    if (choosing) {
+        AlertDialog(
+            onDismissRequest = { choosing = false },
+            title = { Text("Quel cours veux-tu résumer ?") },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState())) {
+                    lessons.forEach {
+                        TextButton(onClick = { choosing = false; selected = it.id }) {
+                            Text("${it.startTime} · ${it.subjectName}" + if (it.id in document.lessonSummaries) " · Résumé saisi" else "")
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { choosing = false }) { Text("Fermer") } },
+        )
     }
     if (lesson != null) {
         val existing = document.lessonSummaries[lesson.id]
