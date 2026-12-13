@@ -96,7 +96,7 @@ internal fun HomeworkTimelineGroup(
         Modifier.fillMaxWidth().drawBehind {
             val x = (HeadWidth + RailWidth / 2).toPx()
             val top = 15.dp.toPx()
-            drawLine(line, Offset(x, if (last) 0f else 0f), Offset(x, if (last) top else size.height), 2.dp.toPx())
+            drawLine(line, Offset(x, 0f), Offset(x, if (last) top else size.height), 2.dp.toPx())
             drawCircle(Color.White, 6.dp.toPx(), Offset(x, top))
             drawCircle(dot, 6.dp.toPx(), Offset(x, top), style = Stroke(3.dp.toPx()))
         },
