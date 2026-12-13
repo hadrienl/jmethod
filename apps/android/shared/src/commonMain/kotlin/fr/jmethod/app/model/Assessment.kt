@@ -11,6 +11,7 @@ data class LessonSummary(
     val notes: String,
     val assessmentHint: String = "",
     val assessmentDate: String? = null,
+    val nextLessonPhase: LessonPhase? = null,
 )
 
 @Serializable
@@ -32,4 +33,13 @@ data class AssessmentObservation(
     val copyPage: Int,
     val correctionPage: Int,
     val format: String = "",
+    val taughtPhase: LessonPhase? = null,
 )
+
+
+@Serializable
+enum class LessonPhase(val label: String) {
+    START("Début de séquence"),
+    MIDDLE("Milieu de séquence"),
+    END("Fin de séquence"),
+}

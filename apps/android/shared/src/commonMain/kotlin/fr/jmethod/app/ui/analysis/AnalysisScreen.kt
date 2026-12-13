@@ -61,6 +61,7 @@ fun LessonSummaryCard(document: AppDocument, day: String, onSave: (LessonSummary
         var hint by rememberSaveable(lesson.id) { mutableStateOf(existing?.assessmentHint.orEmpty()) }
         var date by rememberSaveable(lesson.id) { mutableStateOf(existing?.assessmentDate.orEmpty()) }
         val validDate = date.isBlank() || parseDay(date) != null
+        var phase by rememberSaveable(lesson.id) { mutableStateOf(existing?.nextLessonPhase) }
         AlertDialog(
             onDismissRequest = { selected = null },
             title = { Text(lesson.subjectName) },
@@ -69,11 +70,12 @@ fun LessonSummaryCard(document: AppDocument, day: String, onSave: (LessonSummary
                     OutlinedTextField(notes, { notes = it }, label = { Text("Résumé du cours") })
                     OutlinedTextField(hint, { hint = it }, label = { Text("Indication du prof (facultatif)") })
                     OutlinedTextField(date, { date = it }, label = { Text("Date du contrôle (AAAA-MM-JJ)") }, isError = !validDate, singleLine = true)
+                    PhaseChoice("Prochain cours", phase) { phase = it }
                 }
             },
             confirmButton = {
                 TextButton(enabled = notes.isNotBlank() && validDate, onClick = {
-                    onSave(LessonSummary(lesson.id, day, requireNotNull(lesson.matchedSubjectId), lesson.teacher, notes.trim(), hint.trim(), date.trim().ifBlank { null }))
+                    onSave(LessonSummary(lesson.id, day, requireNotNull(lesson.matchedSubjectId), lesson.teacher, notes.trim(), hint.trim(), date.trim().ifBlank { null }, phase))
                     selected = null
                 }) { Text("Enregistrer") }
             },
@@ -119,12 +121,36 @@ internal fun activeSummaries(document: AppDocument, today: String): Map<String, 
 }
 
 private fun matchingCopies(document: AppDocument, subjectId: String, teacher: String?): List<Assessment> =
-    document.assessments.filter { it.subjectId == subjectId && (teacher.isNullOrBlank() || it.teacher.equals(teacher.trim(), true)) }
+    document.assessments.filter { it.subjectId == subjectId && !teacher.isNullOrBlank() && it.teacher.equals(teacher.trim(), true) }
 
 private fun repeatedFormats(copies: List<Assessment>): List<String> = copies
     .flatMap { copy -> copy.observations.map { it.format.trim().lowercase(java.util.Locale.FRANCE) }.filter(String::isNotBlank).distinct() }
     .groupingBy { it }.eachCount().filterValues { it >= 2 }
     .entries.sortedByDescending { it.value }.map { it.key }
+
+internal fun lessonReminder(document: AppDocument, lesson: PronoteEvent, today: String): String? {
+    val subject = lesson.matchedSubjectId ?: return null
+    val teacher = lesson.teacher?.trim()?.takeIf(String::isNotBlank) ?: return null
+    if (lesson.isCancelled) return null
+    val summary = document.lessonSummaries.values.filter {
+        it.subjectId == subject && it.teacher?.trim().equals(teacher, ignoreCase = true) && it.date <= today
+    }.maxWithOrNull(compareBy<LessonSummary> { it.date }.thenBy { it.lessonId }) ?: return null
+    if (summary.assessmentDate == lesson.date && summary.assessmentHint.isNotBlank()) {
+        return "Contrôle annoncé · ${summary.assessmentHint}"
+    }
+    val phase = summary.nextLessonPhase ?: return null
+    val following = document.pronoteEvents.filter {
+        it.date > summary.date && !it.isCancelled && it.matchedSubjectId == subject &&
+            it.teacher?.trim().equals(teacher, ignoreCase = true)
+    }.minWithOrNull(compareBy<PronoteEvent> { it.date }.thenBy { it.startTime })
+    if (following?.id != lesson.id) return null
+    val examples = matchingCopies(document, subject, teacher).count { copy ->
+        copy.observations.any { it.taughtPhase == phase }
+    }
+    return if (examples >= 2) {
+        "${phase.label} · Sois attentif aux exercices. Tu as relevé des exercices d’évaluation issus de cette phase dans $examples contrôles."
+    } else null
+}
 
 @Composable
 fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer, contentPadding: PaddingValues) {
@@ -248,6 +274,20 @@ private fun PriorityGauge(value: Int, explanation: String) {
                 Text("Faible"); Text("Modérée"); Text("Élevée")
             }
             Text(explanation, style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+@Composable
+private fun PhaseChoice(label: String, phase: LessonPhase?, select: (LessonPhase?) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        OutlinedButton(onClick = { open = true }) { Text("$label : ${phase?.label ?: "à préciser"}") }
+        DropdownMenu(open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(text = { Text("À préciser") }, onClick = { select(null); open = false })
+            LessonPhase.entries.forEach { option ->
+                DropdownMenuItem(text = { Text(option.label) }, onClick = { select(option); open = false })
+            }
         }
     }
 }
@@ -435,7 +475,7 @@ private fun explicitAnswers(lines: List<String>): Map<String, Pair<java.math.Big
     return answers - ambiguous
 }
 
-private fun numericDifferences(copyText: String, correctionText: String): List<String> {
+internal fun numericDifferences(copyText: String, correctionText: String): List<String> {
     val paper = explicitAnswers(copyText.lines())
     val correction = explicitAnswers(correctionText.lines())
     return paper.keys.intersect(correction.keys).mapNotNull { id ->
@@ -513,6 +553,7 @@ private fun AssessmentReview(assessment: Assessment, container: AppContainer) {
         var exercise by rememberSaveable { mutableStateOf("") }
         var note by rememberSaveable { mutableStateOf("") }
         var format by rememberSaveable { mutableStateOf("") }
+        var phase by rememberSaveable { mutableStateOf<LessonPhase?>(null) }
         AlertDialog(
             onDismissRequest = { recording = false },
             title = { Text("Relever une erreur") },
@@ -522,11 +563,12 @@ private fun AssessmentReview(assessment: Assessment, container: AppContainer) {
                     OutlinedTextField(exercise, { exercise = it }, label = { Text("Exercice") })
                     OutlinedTextField(note, { note = it }, label = { Text("Erreur ou notion à revoir") })
                     OutlinedTextField(format, { format = it }, label = { Text("Format d’exercice (facultatif)") })
+                    PhaseChoice("Exercice travaillé en", phase) { phase = it }
                 }
             },
             confirmButton = {
                 TextButton(enabled = exercise.isNotBlank() && note.isNotBlank(), onClick = {
-                    val observation = AssessmentObservation(exercise.trim(), note.trim(), paperPage, correctionPage, format.trim())
+                    val observation = AssessmentObservation(exercise.trim(), note.trim(), paperPage, correctionPage, format.trim(), phase)
                     recording = false
                     scope.launch {
                         try {

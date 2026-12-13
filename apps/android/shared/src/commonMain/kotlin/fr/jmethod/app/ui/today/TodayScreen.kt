@@ -156,14 +156,9 @@ fun TodayScreen(
                 }
                 item(key = "lesson-summary") { fr.jmethod.app.ui.analysis.LessonSummaryCard(state.document, model.today, onSaveSummary) }
                 item(key = "tomorrow") {
-                    val reminders = fr.jmethod.app.ui.analysis.activeSummaries(state.document, model.today)
                     TomorrowClasses(model, onViewCourse, reminderFor = { id ->
-                        state.document.pronoteEvents.firstOrNull { it.id == id }?.let { event ->
-                            val reminder = event.matchedSubjectId?.let(reminders::get)
-                            reminder?.takeIf {
-                                !event.isCancelled && !it.teacher.isNullOrBlank() && it.teacher == event.teacher &&
-                                    it.assessmentDate == event.date
-                            }?.assessmentHint?.takeIf(String::isNotBlank)
+                        state.document.pronoteEvents.firstOrNull { it.id == id }?.let {
+                            fr.jmethod.app.ui.analysis.lessonReminder(state.document, it, model.today)
                         }
                     }) { id -> state.document.pronoteEvents.firstOrNull { it.id == id }?.let(onAddCourse) }
                 }
@@ -377,7 +372,7 @@ private fun TomorrowEventRow(event: TodayModel.TomorrowEvent, onViewCourse: (Str
             if (event.teacher != null) {
                 Text(event.teacher, style = MaterialTheme.typography.bodySmall, color = JColors.Slate600)
             }
-            reminder?.let { Text("Contrôle annoncé · $it", style = MaterialTheme.typography.bodySmall, color = JColors.Violet700) }
+            reminder?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = JColors.Violet700) }
             val courseId = event.courseId
             if (courseId != null) {
                 ViewCourseButton(event.subjectName) { onViewCourse(courseId) }
