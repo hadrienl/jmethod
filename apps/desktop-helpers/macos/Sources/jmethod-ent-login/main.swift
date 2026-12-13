@@ -9,6 +9,28 @@ import Vision
 let arguments = CommandLine.arguments
 if arguments.count >= 2 && arguments[1] == "--assessment-ocr" {
     guard arguments.count == 4 else { exit(1) }
+    if let tesseract = ["/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract"]
+        .first(where: FileManager.default.isExecutableFile(atPath:)) {
+        // Secours local sur les machines où Vision ne peut pas charger son modèle.
+        // On le lance en cas d’échec ou d’expiration de Vision, depuis l’app.
+        if ProcessInfo.processInfo.environment["JMETHOD_OCR_FALLBACK"] == "1" {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tesseract)
+            let prefix = URL(fileURLWithPath: tesseract).deletingLastPathComponent().deletingLastPathComponent()
+            let french = prefix.appendingPathComponent("share/tessdata/fra.traineddata").path
+            process.arguments = [arguments[2], "stdout", "-l", FileManager.default.fileExists(atPath: french) ? "fra" : "eng"]
+            guard let output = FileHandle(forWritingAtPath: arguments[3]) else { exit(2) }
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            do {
+                try output.truncate(atOffset: 0)
+                try process.run()
+                process.waitUntilExit()
+                try output.close()
+                exit(process.terminationStatus)
+            } catch { exit(2) }
+        }
+    }
     do {
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate

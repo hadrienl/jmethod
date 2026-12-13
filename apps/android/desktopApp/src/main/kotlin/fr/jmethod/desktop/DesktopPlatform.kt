@@ -126,16 +126,24 @@ class DesktopPlatform(private val window: () -> Frame?, private val cacheDir: Fi
         val helper = fr.jmethod.app.pronote.EntLoginHelper.locate(privateDir = File(cacheDir, "analysis-helper")) ?: return emptyList()
         val output = File.createTempFile("analysis-ocr-", ".txt", cacheDir.apply { mkdirs() })
         try {
-            val process = ProcessBuilder(helper.absolutePath, "--assessment-ocr", file.absolutePath, output.absolutePath)
-                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
-                .redirectError(ProcessBuilder.Redirect.DISCARD)
-                .start()
-            return try {
-                if (process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0) output.readLines().take(500)
-                else emptyList()
-            } finally {
-                if (process.isAlive) process.destroyForcibly()
+            fun recognize(fallback: Boolean): List<String> {
+                val command = ProcessBuilder(helper.absolutePath, "--assessment-ocr", file.absolutePath, output.absolutePath)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                if (fallback) command.environment()["JMETHOD_OCR_FALLBACK"] = "1"
+                val process = command.start()
+                return try {
+                    if (process.waitFor(if (fallback) 8 else 15, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0) output.readLines().take(500)
+                    else emptyList()
+                } finally {
+                    if (process.isAlive) {
+                        process.descendants().forEach { it.destroyForcibly() }
+                        process.destroyForcibly()
+                    }
+                }
             }
+            val lines = recognize(fallback = false)
+            return if (lines.isEmpty() && System.getProperty("os.name").startsWith("Mac")) recognize(fallback = true) else lines
         } finally {
             if (!output.delete()) output.deleteOnExit()
         }
