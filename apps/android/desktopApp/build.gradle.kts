@@ -68,7 +68,7 @@ compose.desktop {
         }
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Dmg)
-            packageName = "J-Method"
+            packageName = "Methodolo J"
             packageVersion = desktopVersion
             description = "Révisions espacées à partir de Pronote"
             vendor = "J-Method"
@@ -80,7 +80,7 @@ compose.desktop {
             // jdk.unsupported), HTTPS ECDHE (jdk.crypto.ec), lecteurs d’écran Windows (jdk.accessibility).
             modules("java.instrument", "java.naming", "jdk.accessibility", "jdk.crypto.ec", "jdk.unsupported")
             windows {
-                menuGroup = "J-Method"
+                menuGroup = "Méthodolo J"
                 perUserInstall = true
                 dirChooser = true
                 shortcut = true

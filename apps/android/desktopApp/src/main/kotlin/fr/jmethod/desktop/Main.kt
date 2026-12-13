@@ -56,7 +56,7 @@ fun main() {
         val state = rememberWindowState(size = DpSize(1280.dp, 800.dp), position = WindowPosition(Alignment.Center))
         Window(
             onCloseRequest = ::exitApplication,
-            title = "J-Method",
+            title = "Méthodolo J",
             icon = icon,
             state = state,
             // Échap non consommée (les dialogues la gèrent eux-mêmes) : ferme la fiche, la visionneuse ou

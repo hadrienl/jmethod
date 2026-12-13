@@ -68,7 +68,7 @@ data class NotebookState(
     val refreshedAt: Instant? = null,
     val snapshotScope: String? = null,
     val tab: NotebookTab = NotebookTab.HOMEWORK,
-    /** Matière J-Method choisie (depuis la fiche d’un cours) : seuls ses contenus sont affichés. */
+    /** Matière Méthodolo J choisie (depuis la fiche d’un cours) : seuls ses contenus sont affichés. */
     val subjectId: String? = null,
     val downloadingId: String? = null,
     /** Séance dont les documents sont en cours de préparation pour « Créer un cours ». */
@@ -717,7 +717,7 @@ class NotebookViewModel(
         val AUTO_READ_INTERVAL: Duration = Duration.ofHours(2)
         val ENSURE_INTERVAL: Duration = Duration.ofMinutes(5)
 
-        /** La matière Pronote d’une séance correspond-elle à la matière J-Method ? */
+        /** La matière Pronote d’une séance correspond-elle à la matière Méthodolo J ? */
         fun matches(label: String, subjectId: String, subjects: List<Subject>): Boolean = SubjectMatcher.match(label, subjects)?.id == subjectId
     }
 }

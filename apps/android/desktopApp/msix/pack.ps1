@@ -2,7 +2,7 @@
 # Sans les valeurs d'identité réservées dans l'Espace partenaires, utilise des valeurs de test :
 # le paquet se construit et se teste, mais le Store le refusera.
 param(
-  [Parameter(Mandatory)] [string] $AppDir,      # dossier J-Method contenant J-Method.exe
+  [Parameter(Mandatory)] [string] $AppDir,      # dossier Methodolo J contenant Methodolo J.exe
   [Parameter(Mandatory)] [string] $Version,     # X.Y.Z
   [Parameter(Mandatory)] [string] $Out,         # chemin du .msix
   [string] $IdentityName = "JMethod.Test",
@@ -13,9 +13,9 @@ $ErrorActionPreference = "Stop"
 if (-not $IdentityName) { $IdentityName = "JMethod.Test" }
 if (-not $Publisher) { $Publisher = "CN=J-Method Test" }
 if (-not $PublisherDisplayName) { $PublisherDisplayName = "J-Method" }
-if (-not (Test-Path (Join-Path $AppDir "J-Method.exe"))) {
+if (-not (Test-Path (Join-Path $AppDir "Methodolo J.exe"))) {
   Get-ChildItem -Recurse -Depth 2 (Split-Path $AppDir) -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName
-  throw "J-Method.exe introuvable dans $AppDir"
+  throw "Methodolo J.exe introuvable dans $AppDir"
 }
 
 $staging = Join-Path ([IO.Path]::GetTempPath()) "jmethod-msix"

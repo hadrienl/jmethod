@@ -276,7 +276,7 @@ struct SettingsView: View {
     }
 
     private var backup: some View {
-        section("Sauvegarde et export", subtitle: "Tes données sont enregistrées uniquement sur cet iPhone. Exporte une copie pour les garder ou les ouvrir dans J-Method sur le web.") {
+        section("Sauvegarde et export", subtitle: "Tes données sont enregistrées uniquement sur cet iPhone. Exporte une copie pour les garder ou les ouvrir dans Méthodolo J sur le web.") {
             Text("\(app.document.courses.count) cours et \(app.document.revisions.count) séance\(app.document.revisions.count > 1 ? "s" : "") enregistré\(app.document.revisions.count > 1 ? "es" : "e").")
                 .font(.footnote).foregroundStyle(Theme.textSecondary)
             Button {
@@ -299,15 +299,15 @@ struct SettingsView: View {
             HStack(spacing: Spacing.s) {
                 BrandMark(size: 40, showsName: false)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("J-Method").font(.cardTitle)
+                    Text("Méthodolo J").font(.cardTitle)
                     Text("Version \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")")
                         .font(.footnote).foregroundStyle(Theme.textSecondary)
                 }
             }
             .accessibilityElement(children: .combine)
-            Text("J-Method lit Pronote en lecture seule : emploi du temps et cahier de textes. Rien n’est jamais modifié ni envoyé dans Pronote.")
+            Text("Méthodolo J lit Pronote en lecture seule : emploi du temps et cahier de textes. Rien n’est jamais modifié ni envoyé dans Pronote.")
                 .font(.subheadline).foregroundStyle(Theme.textSecondary)
-            Text("Tes cours, tes séances et tes réglages restent sur cet iPhone, sans compte ni serveur J-Method. Tes identifiants Pronote sont chiffrés dans le trousseau de l’iPhone, sans iCloud.")
+            Text("Tes cours, tes séances et tes réglages restent sur cet iPhone, sans compte ni serveur Méthodolo J. Tes identifiants Pronote sont chiffrés dans le trousseau de l’iPhone, sans iCloud.")
                 .font(.subheadline).foregroundStyle(Theme.textSecondary)
         }
     }
