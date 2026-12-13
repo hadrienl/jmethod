@@ -4,6 +4,23 @@
 import AppKit
 import EntLoginCore
 import Foundation
+import Vision
+
+let arguments = CommandLine.arguments
+if arguments.count >= 2 && arguments[1] == "--assessment-ocr" {
+    guard arguments.count == 4 else { exit(1) }
+    do {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["fr-FR", "en-US"]
+        let handler = VNImageRequestHandler(url: URL(fileURLWithPath: arguments[2]))
+        try handler.perform([request])
+        let lines = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+        try lines.joined(separator: "\n").write(toFile: arguments[3], atomically: true, encoding: .utf8)
+        exit(0)
+    } catch { exit(2) }
+}
+
 
 // Rien sur la sortie d'erreur, même pas les journaux de WebKit ou d'AppKit.
 if let null = fopen("/dev/null", "w") { dup2(fileno(null), STDERR_FILENO) }

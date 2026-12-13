@@ -406,14 +406,21 @@ private fun ImportActions(label: String, name: String?, picker: (() -> Unit)?, c
 private val exerciseTitle = Regex("""(?i)^exercice\s+(\d+)\s*[:.\-]?.*$""")
 private val numericAnswer = Regex("""(?i)^(?:réponse|reponse|résultat|resultat)\s*[:=]\s*([+-]?\d+(?:[.,]\d+)?)(?:\s*/\s*([+-]?\d+(?:[.,]\d+)?))?\s*[.]?$""")
 
-private fun explicitAnswers(container: AppContainer, document: CourseDocument): Map<String, Pair<java.math.BigDecimal, java.math.BigDecimal>> {
-    val file = container.courseFiles.fileOf(document)?.takeIf(File::isFile) ?: return emptyMap()
-    val lines = DocumentAnalyzer.analyze(file, document.name).pdfLines.orEmpty()
+private fun assessmentLines(container: AppContainer, document: CourseDocument, platform: PlatformServices): List<String> {
+    val file = container.courseFiles.fileOf(document)?.takeIf(File::isFile) ?: return emptyList()
+    return if (document.mime == "application/pdf") {
+        DocumentAnalyzer.analyze(file, document.name).pdfLines.orEmpty().map { it.text }
+    } else {
+        platform.recognizeAssessmentImage(file)
+    }
+}
+
+private fun explicitAnswers(lines: List<String>): Map<String, Pair<java.math.BigDecimal, java.math.BigDecimal>> {
     val answers = mutableMapOf<String, Pair<java.math.BigDecimal, java.math.BigDecimal>>()
     val ambiguous = mutableSetOf<String>()
     var exercise: String? = null
     lines.forEach { line ->
-        val text = line.text.trim()
+        val text = line.trim()
         val heading = exerciseTitle.matchEntire(text)?.groupValues?.get(1)
         if (heading != null) {
             exercise = heading
@@ -428,9 +435,9 @@ private fun explicitAnswers(container: AppContainer, document: CourseDocument): 
     return answers - ambiguous
 }
 
-private fun numericDifferences(container: AppContainer, assessment: Assessment): List<String> {
-    val paper = explicitAnswers(container, assessment.copy)
-    val correction = explicitAnswers(container, assessment.correction)
+private fun numericDifferences(copyText: String, correctionText: String): List<String> {
+    val paper = explicitAnswers(copyText.lines())
+    val correction = explicitAnswers(correctionText.lines())
     return paper.keys.intersect(correction.keys).mapNotNull { id ->
         val (student, studentDenominator) = paper.getValue(id)
         val (expected, expectedDenominator) = correction.getValue(id)
@@ -447,6 +454,10 @@ private fun AssessmentReview(assessment: Assessment, container: AppContainer) {
     var comparing by remember { mutableStateOf(false) }
     var comparison by remember { mutableStateOf<List<String>?>(null) }
     var error by remember { mutableStateOf("") }
+    var copyText by remember(assessment.id) { mutableStateOf("") }
+    var correctionText by remember(assessment.id) { mutableStateOf("") }
+    var transcriptionOpen by remember(assessment.id) { mutableStateOf(false) }
+    val platform = LocalPlatform.current
     val scope = rememberCoroutineScope()
     SurfaceCard {
         Column(Modifier.padding(JSpacing.l), verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
@@ -457,19 +468,35 @@ private fun AssessmentReview(assessment: Assessment, container: AppContainer) {
                 }
             }
             OutlinedButton(onClick = { recording = true }) { Text("Relever une erreur") }
-            if (assessment.copy.mime == "application/pdf" && assessment.correction.mime == "application/pdf") {
-                OutlinedButton(enabled = !comparing, onClick = {
+            OutlinedButton(enabled = !comparing, onClick = {
+                if (transcriptionOpen) {
+                    transcriptionOpen = false
+                } else {
                     comparing = true
                     scope.launch {
                         try {
-                            comparison = withContext(Dispatchers.IO) { numericDifferences(container, assessment) }
+                            val (paper, correction) = withContext(Dispatchers.IO) {
+                                assessmentLines(container, assessment.copy, platform) to
+                                    assessmentLines(container, assessment.correction, platform)
+                            }
+                            if (copyText.isEmpty()) copyText = paper.joinToString("\n")
+                            if (correctionText.isEmpty()) correctionText = correction.joinToString("\n")
+                            error = if (paper.isEmpty() || correction.isEmpty()) "Certains passages n’ont pas pu être lus. Tu peux les saisir." else ""
                         } catch (failure: CancellationException) { throw failure }
-                        catch (_: Exception) { error = "Le texte des PDF n’a pas pu être comparé." }
-                        finally { comparing = false }
+                        catch (_: Exception) { error = "Le texte des documents n’a pas pu être lu." }
+                        finally { comparing = false; transcriptionOpen = true }
                     }
-                }) { Text(if (comparing) "Comparaison…" else "Comparer les réponses numériques des PDF") }
+                }
+            }) { Text(if (transcriptionOpen) "Masquer la transcription" else if (comparing) "Lecture…" else "Lire et comparer le texte") }
+            if (transcriptionOpen) {
+                Text("Vérifie le texte reconnu et corrige-le au besoin. La comparaison vérifie les résultats numériques après un en-tête comme « Exercice 1 » et une ligne « Réponse : 3/4 ».")
+                OutlinedTextField(copyText, { copyText = it; comparison = null }, label = { Text("Texte de la copie") }, maxLines = 6, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(correctionText, { correctionText = it; comparison = null }, label = { Text("Texte de la correction") }, maxLines = 6, modifier = Modifier.fillMaxWidth())
+                TextButton(enabled = copyText.isNotBlank() && correctionText.isNotBlank(), onClick = {
+                    comparison = numericDifferences(copyText, correctionText)
+                }) { Text("Comparer les réponses numériques") }
                 comparison?.let { differences ->
-                    if (differences.isEmpty()) Text("Aucun écart vérifiable dans les réponses numériques repérées sur la première page.")
+                    if (differences.isEmpty()) Text("Aucun écart vérifiable dans les réponses numériques repérées.")
                     differences.forEach { difference ->
                         TextButton(onClick = { paperPage = 1; correctionPage = 1 }) { Text(difference) }
                     }

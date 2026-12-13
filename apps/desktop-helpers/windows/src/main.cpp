@@ -13,6 +13,8 @@
 #endif
 #include <windows.h>
 #include <objbase.h>
+#include <shellapi.h>
+#include <cwchar>
 #include <wrl.h>
 
 #include <WebView2.h>
@@ -621,7 +623,18 @@ bool prepareUserDataFolder() {
 
 } // namespace
 
+int recognizeAssessment(const wchar_t* input, const wchar_t* output);
+
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE, PWSTR, int) {
+    int argc = 0;
+    if (auto* argv = CommandLineToArgvW(GetCommandLineW(), &argc)) {
+        if (argc > 1 && std::wcscmp(argv[1], L"--assessment-ocr") == 0) {
+            const int result = argc == 4 ? recognizeAssessment(argv[2], argv[3]) : 1;
+            LocalFree(argv);
+            return result;
+        }
+        LocalFree(argv);
+    }
     app.out = GetStdHandle(STD_OUTPUT_HANDLE);
 
     auto request = jm::parseRequest(readConfigLine());

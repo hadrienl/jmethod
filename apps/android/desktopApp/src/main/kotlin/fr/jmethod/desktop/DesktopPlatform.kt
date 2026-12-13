@@ -122,6 +122,25 @@ class DesktopPlatform(private val window: () -> Frame?, private val cacheDir: Fi
         }
     }
 
+    override fun recognizeAssessmentImage(file: File): List<String> {
+        val helper = fr.jmethod.app.pronote.EntLoginHelper.locate(privateDir = File(cacheDir, "analysis-helper")) ?: return emptyList()
+        val output = File.createTempFile("analysis-ocr-", ".txt", cacheDir.apply { mkdirs() })
+        try {
+            val process = ProcessBuilder(helper.absolutePath, "--assessment-ocr", file.absolutePath, output.absolutePath)
+                .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                .redirectError(ProcessBuilder.Redirect.DISCARD)
+                .start()
+            return try {
+                if (process.waitFor(20, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0) output.readLines().take(500)
+                else emptyList()
+            } finally {
+                if (process.isAlive) process.destroyForcibly()
+            }
+        } finally {
+            output.delete()
+        }
+    }
+
     @Composable
     override fun rememberAssessmentFile(onChosen: (String, FileSource) -> Unit): () -> Unit {
         val callback = rememberUpdatedState(onChosen)
