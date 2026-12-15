@@ -122,6 +122,8 @@ class DesktopPlatform(private val window: () -> Frame?, private val cacheDir: Fi
         }
     }
 
+    override val supportsAssessmentImageRecognition: Boolean get() = true
+
     override fun recognizeAssessmentImage(file: File): List<String> {
         val helper = fr.jmethod.app.pronote.EntLoginHelper.locate(privateDir = File(cacheDir, "analysis-helper")) ?: return emptyList()
         val output = File.createTempFile("analysis-ocr-", ".txt", cacheDir.apply { mkdirs() })

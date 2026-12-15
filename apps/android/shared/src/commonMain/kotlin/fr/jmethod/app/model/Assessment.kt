@@ -24,6 +24,25 @@ data class Assessment(
     val copy: CourseDocument,
     val correction: CourseDocument,
     val observations: List<AssessmentObservation> = emptyList(),
+    val automaticReview: AssessmentAutomaticReview? = null,
+)
+
+@Serializable
+data class AssessmentAutomaticReview(
+    val compared: Int,
+    val unreadable: Boolean,
+    val findings: List<AssessmentFinding>,
+    val partial: Boolean = false,
+)
+
+@Serializable
+data class AssessmentFinding(
+    val exercise: String,
+    val student: String,
+    val expected: String,
+    val copyPage: Int,
+    val correctionPage: Int,
+    val verified: Boolean,
 )
 
 @Serializable

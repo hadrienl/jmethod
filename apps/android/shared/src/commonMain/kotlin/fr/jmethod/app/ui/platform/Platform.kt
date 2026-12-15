@@ -26,6 +26,8 @@ fun interface FileSource {
  * ouverture de documents et de liens, sélecteurs de fichiers, page officielle Pronote.
  */
 interface PlatformServices {
+    val supportsAssessmentImageRecognition: Boolean get() = false
+
     /** Extrait des lignes d’une image locale, depuis un thread de travail. */
     fun recognizeAssessmentImage(file: File): List<String> = emptyList()
 

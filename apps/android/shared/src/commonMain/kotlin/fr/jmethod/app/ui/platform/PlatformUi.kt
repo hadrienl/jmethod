@@ -24,6 +24,8 @@ interface PdfPages : Closeable {
 
     /** Page [index] rendue sur fond blanc à [width] pixels de large ; `null` si elle est illisible. */
     fun render(index: Int, width: Int): ImageBitmap?
+
+    fun writePng(index: Int, width: Int, file: File): Boolean = false
 }
 
 /** Ouvre un PDF local ; `null` s’il ne peut pas être lu. */

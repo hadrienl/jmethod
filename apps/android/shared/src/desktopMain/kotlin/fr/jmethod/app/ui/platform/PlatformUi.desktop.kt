@@ -77,12 +77,21 @@ actual fun openPdf(file: File): PdfPages? = runCatching {
     object : PdfPages {
         override val pageCount: Int = document.numberOfPages
 
-        override fun render(index: Int, width: Int): ImageBitmap? = runCatching {
-            val box = document.getPage(index).cropBox
-            val points = if (document.getPage(index).rotation % 180 == 0) box.width else box.height
-            val scale = (width / points.coerceAtLeast(1f)).coerceIn(0.1f, 8f)
-            renderer.renderImage(index, scale, ImageType.RGB).toComposeImageBitmap()
-        }.getOrNull()
+        private fun image(index: Int, width: Int, forOcr: Boolean = false): BufferedImage {
+            val page = document.getPage(index)
+            val box = page.cropBox
+            val normal = page.rotation % 180 == 0
+            val points = if (normal) box.width else box.height
+            val scaleForWidth = (width / points.coerceAtLeast(1f)).coerceIn(0.1f, 8f)
+            val height = if (normal) box.height else box.width
+            val scale = if (forOcr) minOf(scaleForWidth, 2600f / height.coerceAtLeast(1f)) else scaleForWidth
+            return renderer.renderImage(index, scale, ImageType.RGB)
+        }
+        override fun render(index: Int, width: Int): ImageBitmap? =
+            runCatching { image(index, width).toComposeImageBitmap() }.getOrNull()
+
+        override fun writePng(index: Int, width: Int, file: File): Boolean =
+            runCatching { ImageIO.write(image(index, width, forOcr = true), "png", file) }.getOrDefault(false)
 
         override fun close() {
             runCatching { document.close() }

@@ -39,6 +39,12 @@ object PdfText {
         return Result(metadata, detail, lines)
     }
 
+    internal fun assessmentPages(bytes: ByteArray, limit: Int): List<List<String>> {
+        val doc = Parsed(bytes)
+        if (!doc.trailerFound || doc.encrypted) return emptyList()
+        return doc.pages(limit).map { page -> page.map(Line::text) }
+    }
+
     // region Valeurs PDF
 
     private data class Ref(val num: Int, val gen: Int)
@@ -339,19 +345,31 @@ object PdfText {
         private fun xmlUnescape(text: String) =
             text.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&")
 
-        /** Première page : premier `Kids` en profondeur ; ressources héritées comprises. */
-        fun firstPageLines(): List<Line> {
+        fun firstPageLines(): List<Line> = pages(1).firstOrNull().orEmpty()
+
+        fun pages(limit: Int): List<List<Line>> {
             val catalog = resolve(root) as? Map<*, *> ?: return emptyList()
-            var node = resolve(catalog["Pages"]) as? Map<*, *> ?: return emptyList()
-            var resources = resolve(node["Resources"]) as? Map<*, *>
-            var page: Map<*, *>? = null
-            for (step in 0 until 32) {
-                (resolve(node["Resources"]) as? Map<*, *>)?.let { resources = it }
-                if ((node["Type"] as? Name)?.value == "Page") { page = node; break }
-                val kids = resolve(node["Kids"]) as? List<*> ?: break
-                node = resolve(kids.firstOrNull()) as? Map<*, *> ?: break
+            val visited = hashSetOf<Ref>()
+            val result = mutableListOf<List<Line>>()
+            fun walk(reference: Any?, inherited: Map<*, *>?, depth: Int) {
+                if (depth >= 32 || result.size >= limit || (reference is Ref && !visited.add(reference))) return
+                val node = resolve(reference) as? Map<*, *> ?: return
+                val resources = resolve(node["Resources"]) as? Map<*, *> ?: inherited
+                if ((node["Type"] as? Name)?.value == "Page") {
+                    result += runCatching { pageLines(node, resources) }.getOrDefault(emptyList())
+                } else {
+                    val kids = resolve(node["Kids"]) as? List<*> ?: return
+                    for (child in kids) {
+                        if (result.size >= limit) break
+                        walk(child, resources, depth + 1)
+                    }
+                }
             }
-            val current = page ?: return emptyList()
+            walk(catalog["Pages"], null, 0)
+            return result
+        }
+
+        private fun pageLines(current: Map<*, *>, resources: Map<*, *>?): List<Line> {
             val contents = when (val c = resolve(current["Contents"])) {
                 is List<*> -> c.mapNotNull { streamOf(it) ?: return emptyList() }
                 else -> listOf(streamOf(current["Contents"]) ?: return emptyList())

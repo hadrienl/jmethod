@@ -21,6 +21,10 @@ import androidx.compose.ui.unit.dp
 import fr.jmethod.app.AppContainer
 import fr.jmethod.app.documents.DocType
 import fr.jmethod.app.documents.DocumentAnalyzer
+import fr.jmethod.app.documents.PdfText
+import fr.jmethod.app.domain.AssessmentAnalysis
+import fr.jmethod.app.domain.PracticeAssessment
+import fr.jmethod.app.domain.PracticeQuestion
 import fr.jmethod.app.model.*
 import fr.jmethod.app.ui.components.ScreenHeader
 import fr.jmethod.app.ui.components.SurfaceCard
@@ -38,6 +42,9 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlin.random.Random
 
 @Composable
 fun LessonSummaryCard(document: AppDocument, day: String, onSave: (LessonSummary) -> Unit) {
@@ -206,6 +213,37 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
     val selectedCopy = document.assessments.firstOrNull { it.id == copyId && it.subjectId == subject?.id }
         ?: document.assessments.filter { it.subjectId == subject?.id }.maxByOrNull { it.date }
 
+    val platform = LocalPlatform.current
+    var retry by remember(selectedCopy?.id) { mutableIntStateOf(0) }
+    var completedRequest by remember(selectedCopy?.id) { mutableIntStateOf(0) }
+    var analyzing by remember(selectedCopy?.id) { mutableStateOf(false) }
+    var analysisError by remember(selectedCopy?.id) { mutableStateOf(false) }
+    LaunchedEffect(page, selectedCopy?.id, retry) {
+        val assessment = selectedCopy ?: return@LaunchedEffect
+        if (page != 2 || (retry == completedRequest && assessment.automaticReview != null)) return@LaunchedEffect
+        analyzing = true
+        analysisError = false
+        try {
+            val review = withContext(Dispatchers.IO) {
+                val copy = readAssessment(container, assessment.copy, platform)
+                val correction = readAssessment(container, assessment.correction, platform)
+                AssessmentAnalysis.compare(copy.pages, correction.pages, copy.partial || correction.partial)
+            }
+            container.repository.update { current ->
+                current.copy(assessments = current.assessments.map {
+                    if (it.id == assessment.id) it.copy(automaticReview = review) else it
+                })
+            }
+            completedRequest = retry
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            analysisError = true
+        } finally {
+            analyzing = false
+        }
+    }
+
     LazyColumn(Modifier.fillMaxSize(), contentPadding = screenPadding(contentPadding),
         verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
         item {
@@ -229,7 +267,8 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
                         SurfaceCard {
                             Column(Modifier.padding(JSpacing.l), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
                                 Text(item.name, style = MaterialTheme.typography.titleLarge)
-                                val chapter = document.courses.filter { it.subjectId == item.id }.maxByOrNull { it.date }?.chapter
+                                val course = document.courses.filter { it.subjectId == item.id }.maxByOrNull { it.date }
+                                val chapter = course?.chapter?.ifBlank { course.title }
                                 if (!chapter.isNullOrBlank()) Text(chapter)
                                 summary?.assessmentDate?.let { Text("Contrôle le $it") }
                                 summary?.assessmentHint?.takeIf(String::isNotBlank)?.let { Text("Annonce du prof · $it") }
@@ -258,7 +297,10 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
                 }
                 if (page == 1) item {
                     Text("Erreurs relevées", style = MaterialTheme.typography.titleMedium)
-                    val errors = copies.flatMap { it.observations }.groupingBy { it.error }.eachCount()
+                    val errors = copies.flatMap { copy ->
+                        copy.observations.map { it.error } + copy.automaticReview?.findings.orEmpty()
+                            .filter(AssessmentFinding::verified).map { "Résultat différent · ${it.exercise}" }
+                    }.groupingBy { it }.eachCount()
                     errors.entries.sortedByDescending { it.value }.take(8).forEach { Text("${it.key} · ${it.value} relevé(s)") }
                     if (errors.isEmpty()) Text("Ajoute des observations en consultant une copie corrigée.")
                     Text("Formats récurrents par professeur", style = MaterialTheme.typography.titleMedium)
@@ -271,7 +313,7 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
                     }
                 }
                 if (page == 2 && selectedCopy != null) item(key = selectedCopy.id) {
-                    AssessmentReview(selectedCopy, container)
+                    AssessmentReview(selectedCopy, container, analyzing, analysisError) { retry++ }
                 }
             }
         }
@@ -280,7 +322,7 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
         ImportAssessment(subject, today, container, onDismiss = { adding = false }, onSaved = { copyId = it; adding = false; page = 2 })
     }
     document.subjects.firstOrNull { it.id == practiceId }?.let { item ->
-        PracticeDialog(item, document, active[item.id]) { practiceId = null }
+        PracticeDialog(item, document, active[item.id], today, container) { practiceId = null }
     }
 }
 
@@ -343,40 +385,74 @@ private fun SubjectChoice(subjects: List<Subject>, active: Subject?, onSelect: (
 }
 
 @Composable
-private fun PracticeDialog(subject: Subject, document: AppDocument, summary: LessonSummary?, dismiss: () -> Unit) {
-    var answer by rememberSaveable(subject.id) { mutableStateOf(false) }
+private fun PracticeDialog(
+    subject: Subject, document: AppDocument, summary: LessonSummary?, today: String, container: AppContainer, dismiss: () -> Unit,
+) {
+    var showCorrection by rememberSaveable(subject.id) { mutableStateOf(false) }
+    var seed by rememberSaveable(subject.id) { mutableIntStateOf(Random.nextInt()) }
     val recent = document.courses.filter { it.subjectId == subject.id }.maxByOrNull { it.date }
     val theme = recent?.chapter?.takeIf(String::isNotBlank) ?: recent?.title ?: subject.name
-    val recurring = repeatedFormats(matchingCopies(document, subject.id, summary?.teacher))
-    val isFractions = subject.name.contains("math", ignoreCase = true) &&
-        (theme.contains("fraction", ignoreCase = true) || summary?.assessmentHint?.contains("fraction", ignoreCase = true) == true)
-    val terms = remember(subject.id, theme) { (2..7).shuffled().take(2) }
-    val a = terms[0]
-    val b = terms[1]
+    val questions by produceState<List<PracticeQuestion>?>(null, subject.id, seed) {
+        value = null
+        value = withContext(Dispatchers.IO) {
+            val sameChapter = document.courses.filter { it.subjectId == subject.id && it.chapter == recent?.chapter }
+                .sortedByDescending { it.date }.take(4)
+            val sources = buildList {
+                val chapterStart = sameChapter.minOfOrNull { it.date }
+                document.lessonSummaries.values.asSequence()
+                    .filter { it.subjectId == subject.id && it.date <= today && (chapterStart == null || it.date >= chapterStart) }
+                    .sortedByDescending { it.date }.take(4).forEach { add(it.notes) }
+                for (course in sameChapter) {
+                    course.description?.let(::add)
+                    for (attachment in course.documents.orEmpty().take(3)) {
+                        val file = container.courseFiles.fileOf(attachment)?.takeIf(File::isFile) ?: continue
+                        val analysis = runCatching { DocumentAnalyzer.analyze(file, attachment.name) }.getOrNull()
+                        val lines = analysis?.readingView?.map { it.text } ?: analysis?.pdfLines?.map { it.text }
+                        addAll(lines.orEmpty())
+                    }
+                }
+            }
+            PracticeAssessment.generate(subject.name, theme, summary?.assessmentHint.orEmpty(), sources, Random(seed))
+        }
+    }
     AlertDialog(
         onDismissRequest = dismiss,
         title = { Text("Contrôle blanc · $theme") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
-                summary?.assessmentHint?.takeIf(String::isNotBlank)?.let { Text("Annonce du professeur · $it") }
-                if (recurring.isNotEmpty()) Text("Formats déjà observés · ${recurring.joinToString()}")
-                if (isFractions) {
-                    Text("1. Calcule $a/8 + $b/12. Détaille les étapes.")
-                    Text("2. Compare $a/8 et $b/12. Justifie.")
-                    if (answer) {
-                        Text("1. Dénominateur commun 24 : ${3 * a}/24 + ${2 * b}/24 = ${3 * a + 2 * b}/24.")
-                        Text("2. Compare ${3 * a} à ${2 * b} car les fractions ont maintenant le même dénominateur.")
-                    }
+                val generated = questions
+                if (generated == null) {
+                    CircularProgressIndicator(Modifier.size(24.dp))
+                } else if (generated.isEmpty()) {
+                    Text("Ajoute au cours un document lisible ou des notions avec leur définition pour générer des questions sur ce chapitre.")
                 } else {
-                    Text("1. Présente trois notions du chapitre « $theme » et donne un exemple pour chacune.")
-                    Text("2. Reprends un exercice corrigé du chapitre et explique la méthode étape par étape.")
-                    if (summary?.assessmentHint?.isNotBlank() == true) Text("3. Prépare une réponse à la consigne annoncée en cours.")
-                    if (answer) Text("Vérifie tes définitions et tes exemples dans le cours, puis compare les étapes de ta réponse à la correction.")
+                    Text("${generated.size} questions · Entraînement généré à partir du chapitre", style = MaterialTheme.typography.labelLarge)
+                    key(seed) {
+                        generated.forEachIndexed { index, question ->
+                            var response by rememberSaveable { mutableStateOf("") }
+                            Text("${index + 1}. ${question.prompt}", style = MaterialTheme.typography.titleSmall)
+                            OutlinedTextField(response, { response = it }, label = { Text("Ta réponse à la question ${index + 1}") },
+                                modifier = Modifier.fillMaxWidth(), maxLines = 4)
+                            if (showCorrection) Text("Corrigé · ${question.answer}", color = JColors.Violet800)
+                        }
+                    }
                 }
             }
         },
-        confirmButton = { TextButton(onClick = { answer = !answer }) { Text(if (answer) "Masquer le corrigé" else "Voir le corrigé") } },
-        dismissButton = { TextButton(onClick = dismiss) { Text("Fermer") } },
+        confirmButton = {
+            TextButton(enabled = !questions.isNullOrEmpty(), onClick = { showCorrection = !showCorrection }) {
+                Text(if (showCorrection) "Masquer le corrigé" else "Voir le corrigé")
+            }
+        },
+        dismissButton = {
+            Row {
+                TextButton(enabled = !questions.isNullOrEmpty(), onClick = {
+                    showCorrection = false
+                    seed = Random.nextInt()
+                }) { Text("Nouveau sujet") }
+                TextButton(onClick = dismiss) { Text("Fermer") }
+            }
+        },
     )
 }
 
@@ -467,7 +543,7 @@ private fun ImportAssessment(
                         }
                     }
                 },
-            ) { Text(if (busy) "Import…" else "Enregistrer") }
+            ) { Text(if (busy) "Import…" else "Enregistrer et analyser") }
         },
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("Annuler") } },
     )
@@ -480,61 +556,46 @@ private fun ImportActions(label: String, name: String?, picker: (() -> Unit)?, c
     camera?.let { OutlinedButton(it, enabled = !busy) { Text("Prendre en photo") } }
 }
 
-private val exerciseTitle = Regex("""(?i)^exercice\s+(\d+)\s*[:.\-]?.*$""")
-private val numericAnswer = Regex("""(?i)^(?:réponse|reponse|résultat|resultat)\s*[:=]\s*([+-]?\d+(?:[.,]\d+)?)(?:\s*/\s*([+-]?\d+(?:[.,]\d+)?))?\s*[.]?$""")
+private data class ReadAssessment(val pages: List<List<String>>, val partial: Boolean = false)
 
-private fun assessmentLines(container: AppContainer, document: CourseDocument, platform: PlatformServices): List<String> {
-    val file = container.courseFiles.fileOf(document)?.takeIf(File::isFile) ?: return emptyList()
-    return if (document.mime == "application/pdf") {
-        DocumentAnalyzer.analyze(file, document.name).pdfLines.orEmpty().map { it.text }
-    } else {
-        platform.recognizeAssessmentImage(file)
+private suspend fun readAssessment(container: AppContainer, document: CourseDocument, platform: PlatformServices): ReadAssessment {
+    val file = container.courseFiles.fileOf(document)?.takeIf(File::isFile) ?: return ReadAssessment(emptyList())
+    if (document.mime != "application/pdf") {
+        return ReadAssessment(listOf(platform.recognizeAssessmentImage(file)))
     }
-}
-
-private fun explicitAnswers(lines: List<String>): Map<String, Pair<java.math.BigDecimal, java.math.BigDecimal>> {
-    val answers = mutableMapOf<String, Pair<java.math.BigDecimal, java.math.BigDecimal>>()
-    val ambiguous = mutableSetOf<String>()
-    var exercise: String? = null
-    lines.forEach { line ->
-        val text = line.trim()
-        val heading = exerciseTitle.matchEntire(text)?.groupValues?.get(1)
-        if (heading != null) {
-            exercise = heading
-            return@forEach
+    val limit = 12
+    val extracted = runCatching { PdfText.assessmentPages(file.readBytes(), limit + 1) }.getOrDefault(emptyList())
+    if (!platform.supportsAssessmentImageRecognition) {
+        return ReadAssessment(extracted.take(limit), extracted.size > limit || extracted.any { it.isEmpty() })
+    }
+    val pdf = openPdf(file) ?: return ReadAssessment(extracted.take(limit), extracted.size > limit)
+    return pdf.use {
+        val pages = ArrayList<List<String>>()
+        for (index in 0 until minOf(pdf.pageCount, limit)) {
+            currentCoroutineContext().ensureActive()
+            val text = extracted.getOrNull(index).orEmpty().filter(String::isNotBlank)
+            if (text.isNotEmpty()) pages.add(text) else {
+                val image = File.createTempFile("assessment-page-", ".png", container.cacheDir.apply { mkdirs() })
+                try {
+                    pages.add(if (pdf.writePng(index, 1600, image)) platform.recognizeAssessmentImage(image) else emptyList())
+                } finally {
+                    if (!image.delete()) image.deleteOnExit()
+                }
+            }
         }
-        val id = exercise ?: return@forEach
-        val match = numericAnswer.matchEntire(text) ?: return@forEach
-        val numerator = match.groupValues[1].replace(',', '.').toBigDecimalOrNull() ?: return@forEach
-        val denominator = match.groupValues[2].ifBlank { "1" }.replace(',', '.').toBigDecimalOrNull() ?: return@forEach
-        if (denominator.signum() != 0 && answers.put(id, numerator to denominator) != null) ambiguous.add(id)
-    }
-    return answers - ambiguous
-}
-
-internal fun numericDifferences(copyText: String, correctionText: String): List<String> {
-    val paper = explicitAnswers(copyText.lines())
-    val correction = explicitAnswers(correctionText.lines())
-    return paper.keys.intersect(correction.keys).mapNotNull { id ->
-        val (student, studentDenominator) = paper.getValue(id)
-        val (expected, expectedDenominator) = correction.getValue(id)
-        if ((student * expectedDenominator).compareTo(expected * studentDenominator) == 0) null
-        else "Exercice $id · résultat numérique différent de la correction, à vérifier page 1."
+        ReadAssessment(pages, pdf.pageCount > limit || pages.any { it.isEmpty() })
     }
 }
 
 @Composable
-private fun AssessmentReview(assessment: Assessment, container: AppContainer) {
+private fun AssessmentReview(
+    assessment: Assessment, container: AppContainer, analyzing: Boolean, analysisError: Boolean, reanalyze: () -> Unit,
+) {
     var paperPage by rememberSaveable(assessment.id) { mutableIntStateOf(1) }
     var correctionPage by rememberSaveable(assessment.id) { mutableIntStateOf(1) }
     var recording by remember { mutableStateOf(false) }
-    var comparing by remember { mutableStateOf(false) }
-    var comparison by remember { mutableStateOf<List<String>?>(null) }
     var error by remember { mutableStateOf("") }
-    var copyText by remember(assessment.id) { mutableStateOf("") }
-    var correctionText by remember(assessment.id) { mutableStateOf("") }
-    var transcriptionOpen by remember(assessment.id) { mutableStateOf(false) }
-    val platform = LocalPlatform.current
+    val supportsImageRecognition = LocalPlatform.current.supportsAssessmentImageRecognition
     val scope = rememberCoroutineScope()
     SurfaceCard {
         Column(Modifier.padding(JSpacing.l), verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
@@ -544,41 +605,40 @@ private fun AssessmentReview(assessment: Assessment, container: AppContainer) {
                     Text("${observation.exercise} · ${observation.error}")
                 }
             }
-            OutlinedButton(onClick = { recording = true }) { Text("Relever une erreur") }
-            OutlinedButton(enabled = !comparing, onClick = {
-                if (transcriptionOpen) {
-                    transcriptionOpen = false
-                } else {
-                    comparing = true
-                    scope.launch {
-                        try {
-                            val (paper, correction) = withContext(Dispatchers.IO) {
-                                assessmentLines(container, assessment.copy, platform) to
-                                    assessmentLines(container, assessment.correction, platform)
-                            }
-                            if (copyText.isEmpty()) copyText = paper.joinToString("\n")
-                            if (correctionText.isEmpty()) correctionText = correction.joinToString("\n")
-                            error = if (paper.isEmpty() || correction.isEmpty()) "Certains passages n’ont pas pu être lus. Tu peux les saisir." else ""
-                        } catch (failure: CancellationException) { throw failure }
-                        catch (_: Exception) { error = "Le texte des documents n’a pas pu être lu." }
-                        finally { comparing = false; transcriptionOpen = true }
-                    }
+            Text("Analyse automatique", style = MaterialTheme.typography.titleMedium)
+            val review = assessment.automaticReview
+            when {
+                analyzing -> Row(horizontalArrangement = Arrangement.spacedBy(JSpacing.s), verticalAlignment = Alignment.CenterVertically) {
+                    CircularProgressIndicator(Modifier.size(20.dp))
+                    Text("Lecture et comparaison de la copie et de sa correction…")
                 }
-            }) { Text(if (transcriptionOpen) "Masquer la transcription" else if (comparing) "Lecture…" else "Lire et comparer le texte") }
-            if (transcriptionOpen) {
-                Text("Vérifie le texte reconnu et corrige-le au besoin. La comparaison vérifie les résultats numériques après un en-tête comme « Exercice 1 » et une ligne « Réponse : 3/4 ».")
-                OutlinedTextField(copyText, { copyText = it; comparison = null }, label = { Text("Texte de la copie") }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-                OutlinedTextField(correctionText, { correctionText = it; comparison = null }, label = { Text("Texte de la correction") }, maxLines = 6, modifier = Modifier.fillMaxWidth())
-                TextButton(enabled = copyText.isNotBlank() && correctionText.isNotBlank(), onClick = {
-                    comparison = numericDifferences(copyText, correctionText)
-                }) { Text("Comparer les réponses numériques") }
-                comparison?.let { differences ->
-                    if (differences.isEmpty()) Text("Aucun écart vérifiable dans les réponses numériques repérées.")
-                    differences.forEach { difference ->
-                        TextButton(onClick = { paperPage = 1; correctionPage = 1 }) { Text(difference) }
+                analysisError -> Text("L’analyse a échoué. Tu peux la relancer.", color = MaterialTheme.colorScheme.error)
+                review?.unreadable == true -> Text(if (supportsImageRecognition) {
+                    "La copie ou sa correction est illisible. Essaie un PDF avec du texte ou une photo plus nette."
+                } else {
+                    "Pour la comparaison automatique sur cet appareil, importe la copie et sa correction en PDF avec du texte sélectionnable."
+                })
+                review != null -> {
+                    val errors = review.findings.count(AssessmentFinding::verified)
+                    val uncertain = review.findings.size - errors
+                    if (review.compared == 0) Text("Aucune réponse chiffrée n’a pu être comparée avec certitude.")
+                    else Text("${review.compared} réponses chiffrées comparées · $errors écart(s)")
+                    if (uncertain > 0) Text("$uncertain réponse(s) ouverte(s) à vérifier dans les documents.")
+                    if (review.partial) Text("Certaines pages sont illisibles ou dépassent les 12 premières pages analysées.")
+                    review.findings.forEach { finding ->
+                        val label = if (finding.verified) "Écart repéré" else "À vérifier"
+                        TextButton(onClick = { paperPage = finding.copyPage; correctionPage = finding.correctionPage }) {
+                            Column {
+                                Text("${finding.exercise} · $label")
+                                Text("Copie p. ${finding.copyPage} · ${finding.student}")
+                                Text("Correction p. ${finding.correctionPage} · ${finding.expected}")
+                            }
+                        }
                     }
                 }
             }
+            OutlinedButton(enabled = !analyzing, onClick = reanalyze) { Text("Relancer l’analyse") }
+            TextButton(onClick = { recording = true }) { Text("Ajouter une observation") }
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(JSpacing.m)) {
                 DocumentPreview("Copie", assessment.copy, container, paperPage, { paperPage = it }, Modifier.weight(1f))
