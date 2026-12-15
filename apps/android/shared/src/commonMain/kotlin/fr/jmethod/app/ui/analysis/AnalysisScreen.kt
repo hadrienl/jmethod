@@ -273,7 +273,7 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
                                 summary?.assessmentDate?.let { Text("Contrôle le $it") }
                                 summary?.assessmentHint?.takeIf(String::isNotBlank)?.let { Text("Annonce du prof · $it") }
                                 Text(if (assessmentPriority.score == 0) "Entraînement sur les notions du cours" else "Priorité · ${assessmentPriority.score}/100")
-                                Button(onClick = { practiceId = item.id }, enabled = !chapter.isNullOrBlank() || summary != null) {
+                                Button(onClick = { practiceId = item.id }) {
                                     Text("Générer un contrôle blanc")
                                 }
                             }
@@ -291,7 +291,9 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
                 val copies = document.assessments.filter { it.subjectId == subject?.id }.sortedByDescending { it.date }
                 item {
                     copies.forEach {
-                        OutlinedButton(onClick = { copyId = it.id; page = 2 }) { Text("${it.title} · ${it.teacher}") }
+                        OutlinedButton(onClick = { copyId = it.id; page = 2 }) {
+                            Text(listOf(it.title, it.teacher).filter(String::isNotBlank).joinToString(" · "))
+                        }
                     }
                     if (copies.isEmpty()) Text("Aucune copie dans cette matière.")
                 }
@@ -304,7 +306,8 @@ fun AnalysisScreen(document: AppDocument, today: String, container: AppContainer
                     errors.entries.sortedByDescending { it.value }.take(8).forEach { Text("${it.key} · ${it.value} relevé(s)") }
                     if (errors.isEmpty()) Text("Ajoute des observations en consultant une copie corrigée.")
                     Text("Formats récurrents par professeur", style = MaterialTheme.typography.titleMedium)
-                    val teachers = copies.groupBy { it.teacher }.mapValues { repeatedFormats(it.value) }.filterValues { it.isNotEmpty() }
+                    val teachers = copies.filter { it.teacher.isNotBlank() }.groupBy { it.teacher }
+                        .mapValues { repeatedFormats(it.value) }.filterValues { it.isNotEmpty() }
                     if (teachers.isEmpty()) Text("Il faut retrouver un même format dans plusieurs contrôles du même professeur.")
                     teachers.forEach { (teacher, formats) -> Text("$teacher · ${formats.joinToString()}") }
                     subject?.let { active[it.id] }?.assessmentHint?.takeIf(String::isNotBlank)?.let {
@@ -384,18 +387,33 @@ private fun SubjectChoice(subjects: List<Subject>, active: Subject?, onSelect: (
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun PracticeDialog(
     subject: Subject, document: AppDocument, summary: LessonSummary?, today: String, container: AppContainer, dismiss: () -> Unit,
 ) {
+    val recent = document.courses.filter { it.subjectId == subject.id && it.date <= today }.maxByOrNull { it.date }
+    val chapter = recent?.chapter?.takeIf(String::isNotBlank) ?: recent?.title ?: subject.name
+    val choices = PracticeAssessment.availableTopics(subject.name)
+    val teacher = summary?.teacher?.takeIf(String::isNotBlank) ?: document.pronoteEvents
+        .filter { it.matchedSubjectId == subject.id && it.date <= today && !it.isCancelled && !it.teacher.isNullOrBlank() }
+        .maxByOrNull { it.date }?.teacher
+    val sameTeacher = matchingCopies(document, subject.id, teacher).filter { it.date <= today }.sortedByDescending { it.date }
+    val knownFormats = repeatedFormats(sameTeacher)
+    val hint = summary?.assessmentHint.orEmpty()
+    val fromAnnouncement = PracticeAssessment.matchingTopic(subject.name, hint)
+    val fromCourse = PracticeAssessment.matchingTopic(subject.name, "$chapter ${recent?.title.orEmpty()} ${recent?.description.orEmpty()}")
+    val fromHistory = PracticeAssessment.matchingTopic(subject.name, knownFormats.joinToString(" "))
+    val inferredTopic = fromAnnouncement ?: fromCourse ?: fromHistory
+    val initialTopic = inferredTopic ?: choices.firstOrNull() ?: chapter
+    var topic by rememberSaveable(subject.id) { mutableStateOf(initialTopic) }
+    var requestedTopic by rememberSaveable(subject.id) { mutableStateOf(initialTopic) }
     var showCorrection by rememberSaveable(subject.id) { mutableStateOf(false) }
     var seed by rememberSaveable(subject.id) { mutableIntStateOf(Random.nextInt()) }
-    val recent = document.courses.filter { it.subjectId == subject.id }.maxByOrNull { it.date }
-    val theme = recent?.chapter?.takeIf(String::isNotBlank) ?: recent?.title ?: subject.name
     val questions by produceState<List<PracticeQuestion>?>(null, subject.id, seed) {
         value = null
         value = withContext(Dispatchers.IO) {
-            val sameChapter = document.courses.filter { it.subjectId == subject.id && it.chapter == recent?.chapter }
+            val sameChapter = document.courses.filter { it.subjectId == subject.id && it.chapter == recent?.chapter && it.date <= today }
                 .sortedByDescending { it.date }.take(4)
             val sources = buildList {
                 val chapterStart = sameChapter.minOfOrNull { it.date }
@@ -412,28 +430,60 @@ private fun PracticeDialog(
                     }
                 }
             }
-            PracticeAssessment.generate(subject.name, theme, summary?.assessmentHint.orEmpty(), sources, Random(seed))
+            PracticeAssessment.generate(subject.name, requestedTopic, "", sources, Random(seed))
         }
     }
+
+    fun generate(selected: String) {
+        requestedTopic = selected.trim()
+        topic = requestedTopic
+        showCorrection = false
+        seed = Random.nextInt()
+    }
+
     AlertDialog(
         onDismissRequest = dismiss,
-        title = { Text("Contrôle blanc · $theme") },
+        title = { Text("Contrôle blanc · ${subject.name}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
+                if (hint.isNotBlank()) Text("Annonce du prof · $hint", color = JColors.Violet800)
+                if (inferredTopic == null && choices.isNotEmpty()) {
+                    Text("Choisis la notion annoncée pour adapter le sujet. Un sujet type est proposé ci-dessous.",
+                        style = MaterialTheme.typography.bodyMedium)
+                }
+                if (knownFormats.isNotEmpty()) Text("Formats relevés dans plusieurs contrôles · ${knownFormats.joinToString()}",
+                    style = MaterialTheme.typography.bodySmall)
+                OutlinedTextField(topic, { topic = it }, label = { Text("Notion à travailler") },
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
+                if (choices.isNotEmpty()) {
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(JSpacing.xs)) {
+                        choices.forEach { choice ->
+                            FilterChip(selected = requestedTopic == choice, onClick = { generate(choice) }, label = { Text(choice) })
+                        }
+                    }
+                }
                 val generated = questions
                 if (generated == null) {
                     CircularProgressIndicator(Modifier.size(24.dp))
                 } else if (generated.isEmpty()) {
-                    Text("Ajoute au cours un document lisible ou des notions avec leur définition pour générer des questions sur ce chapitre.")
+                    Text("Cette notion a besoin de contenu de cours. Ajoute des notes ou un document lisible, ou choisis une notion proposée.")
                 } else {
-                    Text("${generated.size} questions · Entraînement généré à partir du chapitre", style = MaterialTheme.typography.labelLarge)
+                    val duration = if (generated.sumOf { it.points } >= 20) 25 else 15
+                    Text(requestedTopic, style = MaterialTheme.typography.headlineSmall)
+                    Text("$duration min · Barème sur ${generated.sumOf { it.points }} points",
+                        style = MaterialTheme.typography.labelLarge)
+                    Text("Réponds aux questions et justifie tes réponses quand la consigne le demande.",
+                        style = MaterialTheme.typography.bodyMedium)
                     key(seed) {
                         generated.forEachIndexed { index, question ->
                             var response by rememberSaveable { mutableStateOf("") }
-                            Text("${index + 1}. ${question.prompt}", style = MaterialTheme.typography.titleSmall)
-                            OutlinedTextField(response, { response = it }, label = { Text("Ta réponse à la question ${index + 1}") },
-                                modifier = Modifier.fillMaxWidth(), maxLines = 4)
-                            if (showCorrection) Text("Corrigé · ${question.answer}", color = JColors.Violet800)
+                            HorizontalDivider()
+                            Text("Exercice ${index + 1} · ${question.title} · ${question.points} pts",
+                                style = MaterialTheme.typography.titleSmall)
+                            Text(question.prompt)
+                            OutlinedTextField(response, { response = it }, label = { Text("Ta réponse à l’exercice ${index + 1}") },
+                                modifier = Modifier.fillMaxWidth(), maxLines = 5)
+                            if (showCorrection) Text("Corrigé\n${question.answer}", color = JColors.Violet800)
                         }
                     }
                 }
@@ -446,10 +496,7 @@ private fun PracticeDialog(
         },
         dismissButton = {
             Row {
-                TextButton(enabled = !questions.isNullOrEmpty(), onClick = {
-                    showCorrection = false
-                    seed = Random.nextInt()
-                }) { Text("Nouveau sujet") }
+                TextButton(enabled = topic.isNotBlank(), onClick = { generate(topic) }) { Text("Nouveau sujet") }
                 TextButton(onClick = dismiss) { Text("Fermer") }
             }
         },
@@ -505,17 +552,17 @@ private fun ImportAssessment(
         title = { Text("Ajouter une évaluation · ${subject.name}") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(JSpacing.s)) {
-                OutlinedTextField(title, { title = it }, label = { Text("Titre") }, enabled = !busy)
-                OutlinedTextField(teacher, { teacher = it }, label = { Text("Professeur") }, enabled = !busy)
-                OutlinedTextField(date, { date = it }, label = { Text("Date (AAAA-MM-JJ)") }, enabled = !busy, singleLine = true)
                 ImportActions("Copie", paper?.name, choosePaper, photoPaper, busy)
                 ImportActions("Correction", correction?.name, chooseCorrection, photoCorrection, busy)
+                OutlinedTextField(title, { title = it }, label = { Text("Titre (facultatif)") }, enabled = !busy)
+                OutlinedTextField(teacher, { teacher = it }, label = { Text("Professeur (facultatif)") }, enabled = !busy)
+                OutlinedTextField(date, { date = it }, label = { Text("Date (AAAA-MM-JJ)") }, enabled = !busy, singleLine = true)
                 if (message.isNotBlank()) Text(message, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
             TextButton(
-                enabled = !busy && title.isNotBlank() && teacher.isNotBlank() && parseDay(date) != null && paper != null && correction != null,
+                enabled = !busy && parseDay(date) != null && paper != null && correction != null,
                 onClick = {
                     val selectedPaper = paper ?: return@TextButton
                     val selectedCorrection = correction ?: return@TextButton
@@ -527,7 +574,8 @@ private fun ImportAssessment(
                             val (copy, corrected) = withContext(Dispatchers.IO) {
                                 storeAssessmentSource(container, id, selectedPaper) to storeAssessmentSource(container, id, selectedCorrection)
                             }
-                            val assessment = Assessment(id, subject.id, teacher.trim(), title.trim(), date.trim(), copy, corrected)
+                            val label = title.trim().ifBlank { copy.name.substringBeforeLast('.').ifBlank { "Évaluation" } }
+                            val assessment = Assessment(id, subject.id, teacher.trim(), label, date.trim(), copy, corrected)
                             container.repository.update { it.copy(assessments = it.assessments + assessment) }
                             saved = true
                             onSaved(id)
@@ -552,8 +600,8 @@ private fun ImportAssessment(
 @Composable
 private fun ImportActions(label: String, name: String?, picker: (() -> Unit)?, camera: (() -> Unit)?, busy: Boolean) {
     Text(label + (name?.let { " · $it" } ?: ""), style = MaterialTheme.typography.titleSmall)
-    picker?.let { OutlinedButton(it, enabled = !busy) { Text("Choisir un fichier") } }
-    camera?.let { OutlinedButton(it, enabled = !busy) { Text("Prendre en photo") } }
+    picker?.let { OutlinedButton(it, enabled = !busy) { Text(if (label == "Copie") "Choisir la copie" else "Choisir la correction") } }
+    camera?.let { OutlinedButton(it, enabled = !busy) { Text(if (label == "Copie") "Photographier la copie" else "Photographier la correction") } }
 }
 
 private data class ReadAssessment(val pages: List<List<String>>, val partial: Boolean = false)

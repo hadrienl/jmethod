@@ -30,15 +30,26 @@ actual fun openPdf(file: File): PdfPages? = runCatching {
     object : PdfPages {
         override val pageCount: Int = renderer.pageCount
 
-        override fun render(index: Int, width: Int): ImageBitmap? = runCatching {
+        private fun image(index: Int, width: Int, forOcr: Boolean = false): Bitmap =
             renderer.openPage(index).use { page ->
-                val height = (width.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
-                Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also {
+                val scale = width.toFloat() / page.width
+                val factor = if (forOcr) minOf(scale, 2600f / page.height) else scale
+                val actualWidth = if (forOcr) (page.width * factor).toInt().coerceAtLeast(1) else width
+                val height = (page.height * factor).toInt().coerceAtLeast(1)
+                Bitmap.createBitmap(actualWidth, height, Bitmap.Config.ARGB_8888).also {
                     it.eraseColor(Color.WHITE)
                     page.render(it, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
-                }.asImageBitmap()
+                }
             }
-        }.getOrNull()
+
+        override fun render(index: Int, width: Int): ImageBitmap? =
+            runCatching { image(index, width).asImageBitmap() }.getOrNull()
+
+        override fun writePng(index: Int, width: Int, file: File): Boolean = runCatching {
+            val bitmap = image(index, width, forOcr = true)
+            try { file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) } }
+            finally { bitmap.recycle() }
+        }.getOrDefault(false)
 
         override fun close() {
             runCatching { renderer.close() }

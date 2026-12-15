@@ -70,6 +70,8 @@ import java.util.Locale
 class AndroidPlatform(private val context: Context) : PlatformServices {
     override val device = "ce téléphone"
     override val isDesktop = false
+    override val supportsAssessmentImageRecognition = true
+    override fun recognizeAssessmentImage(file: File): List<String> = AndroidAssessmentOcr.recognize(context, file)
     override val backupNote = "Les sauvegardes Android sont désactivées."
     override val appVersion: String
         get() = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—"
@@ -182,14 +184,17 @@ class AndroidPlatform(private val context: Context) : PlatformServices {
     override fun rememberAssessmentFile(onChosen: (String, FileSource) -> Unit): () -> Unit {
         val resolver = LocalContext.current.contentResolver
         val current = rememberUpdatedState(onChosen)
-        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             uri?.let {
+                val type = resolver.getType(it)
+                val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(type)
                 val name = resolver.query(it, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
-                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null } ?: "Document"
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    ?: (extension?.let { suffix -> "Document.$suffix" } ?: "Document")
                 current.value(name, FileSource { requireNotNull(resolver.openInputStream(it)) })
             }
         }
-        return { launcher.launch("*/*") }
+        return { launcher.launch(arrayOf("application/pdf", "image/*")) }
     }
 
     @Composable
