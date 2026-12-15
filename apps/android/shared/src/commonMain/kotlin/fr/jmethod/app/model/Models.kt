@@ -182,4 +182,6 @@ data class AppDocument(
     val agendaFollowUp: Map<String, AgendaFollowUp> = emptyMap(),
     val usageDays: List<String> = emptyList(),
     val schoolGrades: SchoolGrades? = null,
+    val lessonSummaries: Map<String, LessonSummary> = emptyMap(),
+    val assessments: List<Assessment> = emptyList(),
 )

@@ -122,6 +122,49 @@ class DesktopPlatform(private val window: () -> Frame?, private val cacheDir: Fi
         }
     }
 
+    override val supportsAssessmentImageRecognition: Boolean get() = true
+
+    override fun recognizeAssessmentImage(file: File): List<String> {
+        val helper = fr.jmethod.app.pronote.EntLoginHelper.locate(privateDir = File(cacheDir, "analysis-helper")) ?: return emptyList()
+        val output = File.createTempFile("analysis-ocr-", ".txt", cacheDir.apply { mkdirs() })
+        try {
+            fun recognize(fallback: Boolean): List<String> {
+                val command = ProcessBuilder(helper.absolutePath, "--assessment-ocr", file.absolutePath, output.absolutePath)
+                    .redirectOutput(ProcessBuilder.Redirect.DISCARD)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                if (fallback) command.environment()["JMETHOD_OCR_FALLBACK"] = "1"
+                val process = command.start()
+                return try {
+                    if (process.waitFor(if (fallback) 8 else 15, java.util.concurrent.TimeUnit.SECONDS) && process.exitValue() == 0) output.readLines().take(500)
+                    else emptyList()
+                } finally {
+                    if (process.isAlive) {
+                        process.descendants().forEach { it.destroyForcibly() }
+                        process.destroyForcibly()
+                    }
+                }
+            }
+            val lines = recognize(fallback = false)
+            return if (lines.isEmpty() && System.getProperty("os.name").startsWith("Mac")) recognize(fallback = true) else lines
+        } finally {
+            if (!output.delete()) output.deleteOnExit()
+        }
+    }
+
+    @Composable
+    override fun rememberAssessmentFile(onChosen: (String, FileSource) -> Unit): () -> Unit {
+        val callback = rememberUpdatedState(onChosen)
+        return {
+            val dialog = FileDialog(window(), "Choisir une copie ou une correction", FileDialog.LOAD)
+            dialog.isVisible = true
+            dialog.file?.let { name ->
+                val file = File(dialog.directory, name)
+                callback.value(name, FileSource { file.inputStream() })
+            }
+            dialog.dispose()
+        }
+    }
+
     /** Ordinateur : recherche d’établissement par ville seulement, sans localisation. */
     @Composable
     override fun rememberApproximateLocation(onResult: (ApproximatePosition?) -> Unit): (() -> Unit)? = null

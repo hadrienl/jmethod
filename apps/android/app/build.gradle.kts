@@ -80,5 +80,6 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.zxing.core)
+    implementation("cz.adaptech.tesseract4android:tesseract4android:4.9.0")
     debugImplementation(libs.compose.ui.tooling)
 }

@@ -177,7 +177,7 @@ import fr.jmethod.app.ui.today.TodayEvent
 import fr.jmethod.app.ui.today.TodayScreen
 import fr.jmethod.app.ui.today.TodayViewModel
 
-private enum class Tab { TODAY, AGENDA, PLANNING, COURSES, STATS, SETTINGS, MORE }
+private enum class Tab { TODAY, AGENDA, PLANNING, COURSES, STATS, ANALYSIS, SETTINGS, MORE }
 
 /** Destinations de la navigation principale (barre en portrait, rail en paysage). */
 private data class Destination(val tab: Tab, val label: String, val icon: ImageVector, val spoken: String)
@@ -188,6 +188,7 @@ private val Destinations = listOf(
     Destination(Tab.PLANNING, "Planning", Icons.Filled.DateRange, "Planning"),
     Destination(Tab.COURSES, "Cours", JIcons.Book, "Mes cours"),
     Destination(Tab.STATS, "Progrès", JIcons.Stats, "Mes progrès"),
+    Destination(Tab.ANALYSIS, "Analyse", JIcons.Stats, "Analyse"),
     Destination(Tab.SETTINGS, "Réglages", Icons.Filled.Settings, "Réglages"),
 )
 
@@ -761,7 +762,7 @@ private fun AppContent(container: AppContainer, createConnection: (CoroutineScop
                                         Tab.PLANNING, Tab.AGENDA -> 1440.dp
                                         Tab.MORE -> ReadingWidth
                                         Tab.COURSES -> if (multiColumn) 1320.dp else ReadingWidth
-                                        Tab.TODAY, Tab.STATS, Tab.SETTINGS -> if (multiColumn) 1480.dp else ReadingWidth
+                                        Tab.TODAY, Tab.STATS, Tab.ANALYSIS, Tab.SETTINGS -> if (multiColumn) 1480.dp else ReadingWidth
                                     }
                                     val gutter = ((available - capacity) / 2).coerceAtLeast(0.dp)
                                     tabs.SaveableStateProvider(current.name) {
@@ -769,6 +770,7 @@ private fun AppContent(container: AppContainer, createConnection: (CoroutineScop
                                             TabContent(
                                                 current, padding, today, planning, courses, stats, settings, pronote, syncInfo,
                                                 todayViewModel, planningViewModel, coursesViewModel, settingsViewModel, pronoteViewModel, notebookViewModel,
+                                                container = container,
                                                 onSelectTab = { tab = it },
                                                 onReview = { revisionId ->
                                                     todayViewModel.openSession(revisionId)
@@ -846,6 +848,7 @@ private fun TabContent(
     settingsViewModel: SettingsViewModel,
     pronoteViewModel: PronoteViewModel,
     notebookViewModel: NotebookViewModel,
+    container: AppContainer,
     onSelectTab: (Tab) -> Unit,
     onReview: (String) -> Unit,
 ) {
@@ -863,6 +866,7 @@ private fun TabContent(
                     onViewCourse = coursesViewModel::openDetail,
                     onShowCourses = { onSelectTab(Tab.COURSES) },
                     onSaveSelection = todayViewModel::saveSelection,
+                    onSaveSummary = todayViewModel::saveLessonSummary,
                     offline = pronote.access == AccessPhase.OFFLINE,
                     refreshing = pronote.busy || pronote.reconnecting,
                 )
@@ -879,7 +883,7 @@ private fun TabContent(
             verticalArrangement = Arrangement.spacedBy(JSpacing.m),
         ) {
             fr.jmethod.app.ui.components.ScreenHeader("Plus")
-            Destinations.filter { it.tab == Tab.STATS || it.tab == Tab.SETTINGS }.forEach { destination ->
+            Destinations.filter { it.tab == Tab.STATS || it.tab == Tab.ANALYSIS || it.tab == Tab.SETTINGS }.forEach { destination ->
                 OutlinedButton(onClick = { onSelectTab(destination.tab) }, modifier = Modifier.fillMaxWidth()) {
                     Icon(destination.icon, contentDescription = null)
                     Spacer(Modifier.width(JSpacing.m))
@@ -910,7 +914,8 @@ private fun TabContent(
                 )
             }
         }
-        Tab.STATS -> stats?.let { StatsScreen(it, padding) } ?: Loading()
+        Tab.STATS -> stats?.let { StatsScreen(it, padding, today?.document, today?.model?.today) } ?: Loading()
+        Tab.ANALYSIS -> today?.let { fr.jmethod.app.ui.analysis.AnalysisScreen(it.document, it.model.today, container, padding) } ?: Loading()
         Tab.SETTINGS -> settings?.let {
             val notebookState = notebookViewModel.uiState.collectAsStateWithLifecycle().value
             SettingsScreen(

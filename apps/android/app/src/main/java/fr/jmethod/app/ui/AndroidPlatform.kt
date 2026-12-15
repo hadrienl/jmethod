@@ -35,9 +35,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,12 +63,15 @@ import fr.jmethod.app.ui.pronote.PronoteViewModel
 import fr.jmethod.app.ui.pronote.WebViewOfficialPage
 import fr.jmethod.app.ui.theme.JColors
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 /** Services Android : FileProvider, Custom Tabs, sélecteurs de documents et WebView officielle. */
 class AndroidPlatform(private val context: Context) : PlatformServices {
     override val device = "ce téléphone"
     override val isDesktop = false
+    override val supportsAssessmentImageRecognition = true
+    override fun recognizeAssessmentImage(file: File): List<String> = AndroidAssessmentOcr.recognize(context, file)
     override val backupNote = "Les sauvegardes Android sont désactivées."
     override val appVersion: String
         get() = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "—"
@@ -172,6 +178,66 @@ class AndroidPlatform(private val context: Context) : PlatformServices {
             onChosen(uri?.let { FileSource { resolver.openInputStream(it)!! } })
         }
         return { launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+    }
+
+    @Composable
+    override fun rememberAssessmentFile(onChosen: (String, FileSource) -> Unit): () -> Unit {
+        val resolver = LocalContext.current.contentResolver
+        val current = rememberUpdatedState(onChosen)
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
+            uri?.let {
+                val type = resolver.getType(it)
+                val extension = MimeTypeMap.getSingleton().getExtensionFromMimeType(type)
+                val name = resolver.query(it, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)
+                    ?.use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+                    ?: (extension?.let { suffix -> "Document.$suffix" } ?: "Document")
+                current.value(name, FileSource { requireNotNull(resolver.openInputStream(it)) })
+            }
+        }
+        return { launcher.launch(arrayOf("application/pdf", "image/*")) }
+    }
+
+    @Composable
+    override fun rememberAssessmentCamera(onChosen: (String, FileSource) -> Unit): (() -> Unit)? {
+        val context = LocalContext.current
+        val current = rememberUpdatedState(onChosen)
+        val pending = rememberSaveable { mutableStateOf<String?>(null) }
+        val retained = rememberSaveable { mutableStateOf<String?>(null) }
+        DisposableEffect(Unit) {
+            onDispose {
+                if ((context as? android.app.Activity)?.isChangingConfigurations != true) {
+                    pending.value?.let { File(it).delete() }
+                    retained.value?.let { File(it).delete() }
+                }
+            }
+        }
+        val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
+            val file = pending.value?.let(::File)
+            pending.value = null
+            if (success && file != null && file.length() > 0) {
+                retained.value?.let { File(it).delete() }
+                retained.value = file.absolutePath
+                current.value("Photo.jpg", FileSource { file.inputStream() })
+            } else {
+                file?.delete()
+            }
+        }
+        return {
+            if (pending.value == null) {
+                try {
+                    val directory = File(context.cacheDir, "notebook").apply { mkdirs() }
+                    val file = File.createTempFile("assessment-", ".jpg", directory)
+                    pending.value = file.absolutePath
+                    launcher.launch(FileProvider.getUriForFile(context, AUTHORITY, file))
+                } catch (_: ActivityNotFoundException) {
+                    pending.value?.let { File(it).delete() }
+                    pending.value = null
+                    android.widget.Toast.makeText(context, "Aucun appareil photo disponible.", android.widget.Toast.LENGTH_SHORT).show()
+                } catch (_: IOException) {
+                    android.widget.Toast.makeText(context, "Impossible de préparer la photo.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
     }
 
     /**

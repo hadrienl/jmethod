@@ -51,8 +51,9 @@ if(WIN32)
   endif()
 
   # Sous-système Windows (WIN32) : aucune console ; stdin et stdout restent les tubes hérités.
-  add_executable(jmethod-ent-login WIN32 src/main.cpp app.manifest)
+  add_executable(jmethod-ent-login WIN32 src/main.cpp src/assessment_ocr.cpp app.manifest)
+  set_property(TARGET jmethod-ent-login PROPERTY CXX_STANDARD 20)
   target_include_directories(jmethod-ent-login PRIVATE "${WEBVIEW2_DIR}/build/native/include")
   target_compile_definitions(jmethod-ent-login PRIVATE UNICODE _UNICODE)
-  target_link_libraries(jmethod-ent-login PRIVATE entlogin_core "${WEBVIEW2_LIB}" version shlwapi ole32 user32 gdi32 advapi32 shell32)
+  target_link_libraries(jmethod-ent-login PRIVATE entlogin_core "${WEBVIEW2_LIB}" version shlwapi ole32 user32 gdi32 advapi32 shell32 windowsapp)
 endif()

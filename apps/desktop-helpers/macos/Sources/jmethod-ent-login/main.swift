@@ -4,6 +4,45 @@
 import AppKit
 import EntLoginCore
 import Foundation
+import Vision
+
+let arguments = CommandLine.arguments
+if arguments.count >= 2 && arguments[1] == "--assessment-ocr" {
+    guard arguments.count == 4 else { exit(1) }
+    if let tesseract = ["/opt/homebrew/bin/tesseract", "/usr/local/bin/tesseract"]
+        .first(where: FileManager.default.isExecutableFile(atPath:)) {
+        // Secours local sur les machines où Vision ne peut pas charger son modèle.
+        // On le lance en cas d’échec ou d’expiration de Vision, depuis l’app.
+        if ProcessInfo.processInfo.environment["JMETHOD_OCR_FALLBACK"] == "1" {
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: tesseract)
+            let prefix = URL(fileURLWithPath: tesseract).deletingLastPathComponent().deletingLastPathComponent()
+            let french = prefix.appendingPathComponent("share/tessdata/fra.traineddata").path
+            process.arguments = [arguments[2], "stdout", "-l", FileManager.default.fileExists(atPath: french) ? "fra" : "eng"]
+            guard let output = FileHandle(forWritingAtPath: arguments[3]) else { exit(2) }
+            process.standardOutput = output
+            process.standardError = FileHandle.nullDevice
+            do {
+                try output.truncate(atOffset: 0)
+                try process.run()
+                process.waitUntilExit()
+                try output.close()
+                exit(process.terminationStatus)
+            } catch { exit(2) }
+        }
+    }
+    do {
+        let request = VNRecognizeTextRequest()
+        request.recognitionLevel = .accurate
+        request.recognitionLanguages = ["fr-FR", "en-US"]
+        let handler = VNImageRequestHandler(url: URL(fileURLWithPath: arguments[2]))
+        try handler.perform([request])
+        let lines = request.results?.compactMap { $0.topCandidates(1).first?.string } ?? []
+        try lines.joined(separator: "\n").write(toFile: arguments[3], atomically: true, encoding: .utf8)
+        exit(0)
+    } catch { exit(2) }
+}
+
 
 // Rien sur la sortie d'erreur, même pas les journaux de WebKit ou d'AppKit.
 if let null = fopen("/dev/null", "w") { dup2(fileno(null), STDERR_FILENO) }

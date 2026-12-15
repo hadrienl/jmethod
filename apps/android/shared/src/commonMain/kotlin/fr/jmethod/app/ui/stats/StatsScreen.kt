@@ -73,13 +73,19 @@ class StatsViewModel(repository: AppRepository, clock: AppClock) : ViewModel() {
 /** Mes progrès (`StatsView`) : quatre indicateurs, matières à travailler, barres par matière. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun StatsScreen(model: StatsModel, contentPadding: PaddingValues) {
+fun StatsScreen(model: StatsModel, contentPadding: PaddingValues, document: fr.jmethod.app.model.AppDocument? = null, today: String? = null) {
     val listState = rememberLazyListState()
     ScrollbarBox(listState, Modifier.fillMaxSize(), barPadding = contentPadding) {
     LazyColumn(
             state = listState,contentPadding = screenPadding(contentPadding), verticalArrangement = Arrangement.spacedBy(JSpacing.l)) {
             item(key = "header") {
                 ScreenHeader("Mes progrès", "Ta régularité, tes scores et ce qui reste à consolider.")
+            }
+            if (document != null && today != null) item(key = "dashboard") {
+                Column(verticalArrangement = Arrangement.spacedBy(JSpacing.m)) {
+                    fr.jmethod.app.ui.today.TodayDashboardCards(document, today)
+                    Text("Jours d’utilisation : " + fr.jmethod.app.domain.TodayDashboard.usageCount(document.usageDays))
+                }
             }
             item(key = "metrics") {
                 val columns = if (LocalContentWidth.current >= TwoColumnWidth && LocalDensity.current.fontScale <= 1.3f) 4 else 2
