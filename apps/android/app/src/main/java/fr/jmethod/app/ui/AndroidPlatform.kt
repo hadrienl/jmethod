@@ -35,9 +35,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,6 +63,7 @@ import fr.jmethod.app.ui.pronote.PronoteViewModel
 import fr.jmethod.app.ui.pronote.WebViewOfficialPage
 import fr.jmethod.app.ui.theme.JColors
 import java.io.File
+import java.io.IOException
 import java.util.Locale
 
 /** Services Android : FileProvider, Custom Tabs, sélecteurs de documents et WebView officielle. */
@@ -192,20 +196,42 @@ class AndroidPlatform(private val context: Context) : PlatformServices {
     override fun rememberAssessmentCamera(onChosen: (String, FileSource) -> Unit): (() -> Unit)? {
         val context = LocalContext.current
         val current = rememberUpdatedState(onChosen)
-        val pending = androidx.compose.runtime.saveable.rememberSaveable { androidx.compose.runtime.mutableStateOf<String?>(null) }
+        val pending = rememberSaveable { mutableStateOf<String?>(null) }
+        val retained = rememberSaveable { mutableStateOf<String?>(null) }
+        DisposableEffect(Unit) {
+            onDispose {
+                if ((context as? android.app.Activity)?.isChangingConfigurations != true) {
+                    pending.value?.let { File(it).delete() }
+                    retained.value?.let { File(it).delete() }
+                }
+            }
+        }
         val launcher = rememberLauncherForActivityResult(ActivityResultContracts.TakePicture()) { success ->
-            val uri = pending.value?.let(Uri::parse)
+            val file = pending.value?.let(::File)
             pending.value = null
-            if (success && uri != null) {
-                current.value("Photo.jpg", FileSource { requireNotNull(context.contentResolver.openInputStream(uri)) })
+            if (success && file != null && file.length() > 0) {
+                retained.value?.let { File(it).delete() }
+                retained.value = file.absolutePath
+                current.value("Photo.jpg", FileSource { file.inputStream() })
+            } else {
+                file?.delete()
             }
         }
         return {
-            val directory = java.io.File(context.cacheDir, "notebook").apply { mkdirs() }
-            val file = java.io.File.createTempFile("assessment-", ".jpg", directory)
-            val uri = FileProvider.getUriForFile(context, AUTHORITY, file)
-            pending.value = uri.toString()
-            launcher.launch(uri)
+            if (pending.value == null) {
+                try {
+                    val directory = File(context.cacheDir, "notebook").apply { mkdirs() }
+                    val file = File.createTempFile("assessment-", ".jpg", directory)
+                    pending.value = file.absolutePath
+                    launcher.launch(FileProvider.getUriForFile(context, AUTHORITY, file))
+                } catch (_: ActivityNotFoundException) {
+                    pending.value?.let { File(it).delete() }
+                    pending.value = null
+                    android.widget.Toast.makeText(context, "Aucun appareil photo disponible.", android.widget.Toast.LENGTH_SHORT).show()
+                } catch (_: IOException) {
+                    android.widget.Toast.makeText(context, "Impossible de préparer la photo.", android.widget.Toast.LENGTH_SHORT).show()
+                }
+            }
         }
     }
 
